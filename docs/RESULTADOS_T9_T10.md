@@ -10,18 +10,16 @@ Se siguen los capítulos 9–13 de `docs/EntrenamientoML.pdf` y `docs/METODOLOGI
 
 ## Cómo reproducirlo
 
-```bash
-python scripts/run_data_pipeline.py          # o, si ya existen los pasos 0-2, solo 3-5
-python scripts/train_t15.py                  # viento y demanda (~4 min cada uno)
-python scripts/train_t15.py --problems wind  # solo viento: no necesita el Excel del CBS
-pytest tests/test_t15.py                     # comprobaciones de no-fuga
-```
+1. `python scripts/run_data_pipeline.py` (el paso 5 necesita el Excel del CBS en `data/external/`).
+2. Ejecutar todas las celdas de `notebooks/7_entrenamiento_t15_gradient_boosting.ipynb`
+   (unos 10 minutos; la búsqueda de hiperparámetros tarda ~4 min por señal).
+3. `pytest tests/test_t15.py` para las comprobaciones de no-fuga.
 
 | Fichero | Qué hace |
 |---|---|
+| `notebooks/7_entrenamiento_t15_gradient_boosting.ipynb` | T9 + T10 paso a paso y explicados; escribe `reports/t15/`, `reports/figures/t15_*` y `models/gb_t15_*.pkl` |
 | `src/energy_dispatch/features/t15.py` | Dataset sin fuga: una fila por instante, rejilla regular de 5 min, variables solo con pasado, objetivo en t+15, split temporal con purga |
 | `src/energy_dispatch/models/t15.py` | Baselines, Ridge, Gradient Boosting, métricas, validación cruzada temporal, alertas |
-| `scripts/train_t15.py` | T9 + T10 de principio a fin; escribe `reports/t15/`, `reports/figures/t15_*` y `models/gb_t15_*.pkl` |
 | `tests/test_t15.py` | Si se cambian los datos posteriores a t, las variables de las filas ≤ t no cambian; el objetivo está exactamente a +15 min; no se cruzan huecos; la purga funciona |
 
 ## Planteamiento
