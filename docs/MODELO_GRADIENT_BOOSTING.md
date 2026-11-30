@@ -9,11 +9,11 @@ de datos (*data leakage*) y qué resultados da frente a los modelos de referenci
   `src/energy_dispatch/models/gradient_boosting.py` (el modelo),
   `src/energy_dispatch/models/baselines.py` (referencias) y `src/energy_dispatch/models/t15.py`
   (catálogo `build_models`, métricas y validación)
-- Entrenamiento: `python scripts/train_t15.py --problems wind`
+- Entrenamiento: `notebooks/7_train_t15.ipynb`
 - Tests de no-fuga: `tests/test_t15.py`
 
 > **Nota:** las cifras de este documento (§4) proceden de `reports/t15/`, la última ejecución de
-> `scripts/train_t15.py`. Las versiones anteriores de este documento, que usaban horizontes de
+> `notebooks/7_train_t15.ipynb`. Las versiones anteriores de este documento, que usaban horizontes de
 > 6 h y 24 h y un pipeline ya eliminado, han quedado obsoletas. El detalle completo de
 > resultados está en `docs/RESULTADOS_T9_T10.md`.
 

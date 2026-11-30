@@ -1,4 +1,4 @@
-"""Predicción a t+15 min con el modelo exportado por `scripts/train_t15.py` (T11/T12).
+"""Predicción a t+15 min con el modelo exportado por `notebooks/7_train_t15.ipynb` (T11/T12).
 
 Uso desde código (p. ej. el frontend, T13):
 
@@ -52,8 +52,8 @@ def load_model(problem: str, path: str | os.PathLike | None = None) -> dict:
         raise PredictionInputError(f"Problema desconocido: {problem!r}. Usa {list(SIGNALS)}.")
     path = Path(path) if path else MODELS_DIR / f"gb_t15_{problem}.pkl"
     if not path.exists():
-        raise FileNotFoundError(f"No existe {path}. Ejecuta: python scripts/train_t15.py "
-                                f"--problems {problem}")
+        raise FileNotFoundError(f"No existe {path}. Entrena el modelo de {problem!r} con "
+                                "notebooks/7_train_t15.ipynb (o python scripts/run_data_pipeline.py).")
     bundle = joblib.load(path)
     missing = {"model", "features", "problem"} - set(bundle)
     if missing or bundle["problem"] != problem:

@@ -1,4 +1,4 @@
-"""Pipeline de datos meteorológicos de Aruba (notebooks 0 a 4 y consumo insular estimado)"""
+"""Pipeline de datos de Aruba: pasos 0 a 5 (notebooks 0 a 5), EDA (6) y entrenamiento (7)."""
 import json
 import os
 import sys
@@ -51,9 +51,9 @@ CONSUMPTION_DIR = os.path.join(PROCESSED_DIR, "5_island_consumption")
 CONSUMPTION_CSV_PATH = os.path.join(CONSUMPTION_DIR, "aruba_readings_with_consumption.csv")
 CONSUMPTION_JSON_PATH = os.path.join(CONSUMPTION_DIR, "aruba_readings_with_consumption.json")
 
-# Notebooks que se ejecutan al final, en este orden (los 0-4 son los pasos de arriba).
+# Notebooks que se ejecutan al final, en este orden (los 0-5 son los pasos de arriba).
 NOTEBOOKS_DIR = os.path.join(ROOT, "notebooks")
-NOTEBOOKS = ["5_eda_notebook.ipynb", "6_train_t15.ipynb"]
+NOTEBOOKS = ["6_eda_notebook.ipynb", "7_train_t15.ipynb"]
 
 # Paso 0: limpieza
 ID_COLUMNS = ["id", "station_id", "timestamp"]

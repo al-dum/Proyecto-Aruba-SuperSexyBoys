@@ -1,7 +1,7 @@
 # T9 y T10: modelos a t+15 min (Gradient Boosting)
 
 Entrenamiento, comparación, evaluación y exportación de los modelos de pronóstico a
-**15 minutos vista** para las dos señales del EDA (`notebooks/5_eda_notebook.ipynb`):
+**15 minutos vista** para las dos señales del EDA (`notebooks/6_eda_notebook.ipynb`):
 
 - **Viento → generación eólica** del parque Vader Piet (kW).
 - **Consumo eléctrico de la isla** (kW). Es una serie modelada, no medida (ver Limitaciones).
@@ -9,15 +9,14 @@ Entrenamiento, comparación, evaluación y exportación de los modelos de pronó
 Se siguen los capítulos 9–13 de `docs/EntrenamientoML.pdf` y `docs/METODOLOGIA.md` §7–9.
 
 Todas las cifras de este documento salen de `reports/t15/` (última ejecución de
-`scripts/train_t15.py`, con la curva V90 unificada en `features/wind.py`).
+`notebooks/7_train_t15.ipynb`, con la curva V90 unificada en `features/wind.py`).
 
 ## Cómo reproducirlo
 
 ```bash
-python scripts/run_data_pipeline.py          # o, si ya existen los pasos 0-2, solo 3-5
-python scripts/train_t15.py                  # viento y demanda (~4 min cada uno)
-python scripts/train_t15.py --problems wind  # solo viento: no necesita el Excel del CBS
-pytest tests/test_t15.py                     # comprobaciones de no-fuga
+python scripts/run_data_pipeline.py   # pasos 0-5, EDA y entrenamiento
+jupyter nbconvert --to notebook --execute --inplace notebooks/7_train_t15.ipynb   # solo el entrenamiento
+pytest tests/test_t15.py tests/test_t15_seleccion.py   # no-fuga, ajuste de Ridge y ablación
 ```
 
 | Fichero | Qué hace |
@@ -27,7 +26,8 @@ pytest tests/test_t15.py                     # comprobaciones de no-fuga
 | `src/energy_dispatch/models/baselines.py` | Referencias: persistencia, naive estacional, media de entrenamiento y media por hora |
 | `src/energy_dispatch/models/t15.py` | Catálogo `build_models` (qué se compara), métricas, validación cruzada temporal y alertas |
 | `src/energy_dispatch/predict.py` | Predicción con el modelo exportado, desde Python o desde la terminal (ver README) |
-| `scripts/train_t15.py` | T9 + T10 de principio a fin; escribe `reports/t15/`, `reports/figures/t15_*` y `models/gb_t15_*.pkl` |
+| `notebooks/7_train_t15.ipynb` | T9 + T10 de principio a fin; escribe `reports/t15/`, `reports/figures/t15_*` y `models/gb_t15_*.pkl`. Con `PROBLEMS = ["wind"]` entrena solo viento |
+| `src/energy_dispatch/evaluation/plots.py` | Gráfico de comparación de modelos con la dispersión entre folds (PDF §13.6) |
 | `tests/test_t15.py` | El objetivo está exactamente a +15 min; no se cruzan huecos; la purga funciona; la media por hora solo aprende de train |
 
 ## Planteamiento

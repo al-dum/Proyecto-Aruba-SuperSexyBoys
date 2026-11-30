@@ -44,8 +44,9 @@ pytest
 
 ## Predicción a t+15 min
 
-Requiere el modelo entrenado (`python scripts/train_t15.py --problems wind`, que crea
-`models/gb_t15_wind.pkl`). La entrada son lecturas en formato largo: una fila por estación e
+Requiere el modelo entrenado por `notebooks/7_train_t15.ipynb`, que crea
+`models/gb_t15_wind.pkl` y `models/gb_t15_demand.pkl` (desde la terminal:
+`jupyter nbconvert --to notebook --execute --inplace notebooks/7_train_t15.ipynb`). La entrada son lecturas en formato largo: una fila por estación e
 instante de 5 min, con `station_id, timestamp, wind_speed_kmh, wind_direction_deg,
 temperature_c, humidity_pct, pressure_hpa, precipitation_mm`. Hacen falta al menos 24 h de
 historia hasta el último instante.
@@ -76,8 +77,9 @@ añade `wind_kmh` y `alert` (NORMAL / MODERATE / CRITICAL, umbrales de T2). La d
 
 ## Pipeline de datos
 
-`scripts/run_data_pipeline.py` ejecuta en orden los pasos prototipados en los
-notebooks `0` a `4` y añade el consumo estimado de la isla:
+`scripts/run_data_pipeline.py` ejecuta en orden los pasos 0 a 5, que también se pueden
+ejecutar uno a uno con los notebooks `0` a `5` (dan exactamente el mismo resultado), y
+después ejecuta los notebooks de EDA (`6`) y de entrenamiento (`7`):
 
 | Paso | Notebook | Salida en `data/processed/` |
 |---|---|---|
@@ -86,7 +88,9 @@ notebooks `0` a `4` y añade el consumo estimado de la isla:
 | 2. Filtrado de lecturas por estación | `2_data_validation.ipynb` | `2_data_validation/` |
 | 3. Umbrales de seguridad eólica (`wind_alert`) | `3_calculate_security_umbrals.ipynb` | `3_security_thresholds/` |
 | 4. Generación eólica y variables lag | `4_eolic_generation_lag_features.ipynb` | `4_eolic_lag_features/` |
-| 5. Consumo eléctrico estimado de la isla (`consumo_estimado_isla_kw`) | `src/energy_dispatch/data/consumption.py` | `5_island_consumption/` |
+| 5. Consumo eléctrico estimado de la isla (`consumo_estimado_isla_kw`) | `5_island_consumption.ipynb` | `5_island_consumption/` |
+| EDA de las dos señales a t+15 | `6_eda_notebook.ipynb` | — |
+| Entrenamiento, evaluación y exportación (T9/T10) | `7_train_t15.ipynb` | `reports/t15/`, `reports/figures/`, `models/` |
 
 Requiere `data/raw/aruba_stations.json`,
 `data/raw/readings/aruba_readings_20260924.json` y, para el paso 5, el Excel del

@@ -8,7 +8,7 @@ Todo se construye sobre una rejilla regular de 5 min: así `shift(k)` significa
 exactamente "hace k x 5 min" y un hueco queda como NaN en vez de juntar dos lecturas
 separadas por horas (EntrenamientoML.pdf, §9.6 y §10.9).
 
-Dos problemas, ambos a t+15 (notebooks/5_eda_notebook.ipynb):
+Dos problemas, ambos a t+15 (notebooks/6_eda_notebook.ipynb):
 - "wind": viento en el parque Vader Piet (km/h). La generación se obtiene después con la
   curva de potencia (`wind_kmh_to_power_kw`): se predice lo incierto (el viento) y no se
   obliga al modelo a reaprender una curva conocida (docs/MODELO_GRADIENT_BOOSTING.md).
