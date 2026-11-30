@@ -113,7 +113,7 @@ def feature_groups(problem: str) -> dict[str, list[str]]:
         groups["viento_parque"] = ["park_wind_kmh"]
     else:
         raise ValueError(f"Problema desconocido: {problem}")
-    assert sorted(sum(groups.values(), [])) == sorted(feature_columns(problem))
+    assert sorted(c for cols in groups.values() for c in cols) == sorted(feature_columns(problem))
     return groups
 
 

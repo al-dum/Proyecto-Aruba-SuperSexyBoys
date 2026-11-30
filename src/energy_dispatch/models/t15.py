@@ -16,17 +16,21 @@ ML no gana a la persistencia, algo va mal.
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
+from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.metrics import r2_score
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from energy_dispatch.evaluation.metrics import bias, mae, mape, rmse
 from energy_dispatch.features.t15 import ANCHOR, TARGET, TARGET_HOUR
 from energy_dispatch.features.wind import (
-    WIND_CRITICAL_KMH, WIND_CUT_OUT_KMH, WIND_MODERATE_KMH, wind_kmh_to_power_kw,
+    WIND_CRITICAL_KMH,
+    WIND_CUT_OUT_KMH,
+    WIND_MODERATE_KMH,
+    wind_kmh_to_power_kw,
 )
 from energy_dispatch.models.baselines import HourlyMeanBaseline, SignalBaseline, TrainMeanBaseline
 from energy_dispatch.models.gradient_boosting import DeltaRegressor, make_gradient_boosting
@@ -39,14 +43,34 @@ HOT_TEMPERATURE_C = 30.3
 # configuraciones, así que Ridge también se ajusta para que la comparación sea justa.
 # El rango es amplio a propósito: con 6 valores (0.01-1000) el óptimo cayó en un extremo
 # (1000 en viento, 0.01 en demanda), señal de que el mejor valor podía estar fuera.
+# En demanda el MAE es prácticamente igual de 1e-4 a 1e-2: casi no necesita regularización.
 RIDGE_ALPHAS = [1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0, 1e3, 1e4, 1e5]
 NOISE_COLUMN = "ruido_irrelevante"
+# Variables categóricas sin orden numérico (PDF §5.1-5.2): el lunes no es "menor" que el
+# domingo. Ridge las recibe en one-hot; Gradient Boosting las usa tal cual (los árboles
+# solo cortan por umbrales y no suponen distancias, PDF §5.5).
+CATEGORICAL_FEATURES = ["day_of_week"]
 
 
 def make_ridge(features: list[str], alpha: float = 1.0) -> DeltaRegressor:
-    """Ridge sobre incrementos. Imputación y escalado van DENTRO del pipeline, así se
-    ajustan solo con los datos de cada `fit` (PDF §9.7 y §11.5)."""
-    ridge = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=alpha))
+    """Ridge sobre incrementos con preprocesado por tipo de columna (PDF §11.3).
+
+    - Numéricas: imputación por mediana y estandarización.
+    - Categóricas (`CATEGORICAL_FEATURES`): imputación por la más frecuente y one-hot.
+      `handle_unknown="ignore"`: una categoría no vista en entrenamiento queda a ceros.
+
+    Todo va DENTRO del pipeline, así se ajusta solo con los datos de cada `fit`
+    (PDF §9.7 y §11.5).
+    """
+    categorical = [c for c in features if c in CATEGORICAL_FEATURES]
+    numeric = [c for c in features if c not in CATEGORICAL_FEATURES]
+    transformers = [("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()),
+                     numeric)]
+    if categorical:
+        transformers.append(("cat", make_pipeline(
+            SimpleImputer(strategy="most_frequent"),
+            OneHotEncoder(handle_unknown="ignore", sparse_output=False)), categorical))
+    ridge = make_pipeline(ColumnTransformer(transformers), Ridge(alpha=alpha))
     return DeltaRegressor(ridge, features)
 
 
@@ -137,7 +161,7 @@ def feature_ablation(dev: pd.DataFrame, problem: str, groups: dict[str, list[str
 
     Solo usa desarrollo: elegir variables con la prueba sería una fuga por selección (§9.6).
     """
-    all_features = sum(groups.values(), [])
+    all_features = [c for cols in groups.values() for c in cols]
     rng = np.random.default_rng(seed)
     dev = dev.assign(**{NOISE_COLUMN: rng.normal(size=len(dev))})
     variants = {"todas": all_features}
