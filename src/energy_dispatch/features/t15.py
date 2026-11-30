@@ -93,6 +93,30 @@ def feature_columns(problem: str) -> list[str]:
     return cols
 
 
+def feature_groups(problem: str) -> dict[str, list[str]]:
+    """Columnas de `feature_columns(problem)` agrupadas por su origen (PDF §8 y §14.2).
+
+    Sirve para el estudio de ablación: quitar un grupo entero y medir cuánto empeora.
+    """
+    groups = {
+        "historia_senal": [ANCHOR, *(f"lag_{k}" for k in LAGS), "diff_15min", "diff_1h",
+                           *(f"{stat}_{k}" for k in ROLLING for stat in ("mean", "std")),
+                           "same_time_yesterday"],
+        "meteorologia": [*METEO, "wind_dir_sin", "wind_dir_cos", "temperature_ewm_2h",
+                         "temperature_diff_1h"],
+        "calendario": ["hour_sin", "hour_cos", "day_of_week", "day_off"],
+    }
+    if problem == "wind":
+        groups["estaciones"] = [f"wind_kmh_station_{i}{suffix}" for suffix in ("", "_diff_15min")
+                                for i in range(N_STATIONS)]
+    elif problem == "demand":
+        groups["viento_parque"] = ["park_wind_kmh"]
+    else:
+        raise ValueError(f"Problema desconocido: {problem}")
+    assert sorted(sum(groups.values(), [])) == sorted(feature_columns(problem))
+    return groups
+
+
 def build_dataset(instants: pd.DataFrame, problem: str,
                   horizon: pd.Timedelta = HORIZON, require_target: bool = True) -> pd.DataFrame:
     """Variables en t (solo pasado) y objetivo en t + horizonte, una fila por instante.

@@ -35,16 +35,30 @@ from energy_dispatch.models.gradient_boosting import DeltaRegressor, make_gradie
 HOT_TEMPERATURE_C = 30.3
 
 
-def build_models(features: list[str], gb_params: dict | None = None) -> dict:
-    """Modelos a comparar. Imputación y escalado van DENTRO del pipeline de Ridge, así se
+# Rejilla de `alpha` para Ridge (PDF §12.7-12.8): Gradient Boosting se ajusta con 72
+# configuraciones, así que Ridge también se ajusta para que la comparación sea justa.
+# El rango es amplio a propósito: con 6 valores (0.01-1000) el óptimo cayó en un extremo
+# (1000 en viento, 0.01 en demanda), señal de que el mejor valor podía estar fuera.
+RIDGE_ALPHAS = [1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0, 1e3, 1e4, 1e5]
+NOISE_COLUMN = "ruido_irrelevante"
+
+
+def make_ridge(features: list[str], alpha: float = 1.0) -> DeltaRegressor:
+    """Ridge sobre incrementos. Imputación y escalado van DENTRO del pipeline, así se
     ajustan solo con los datos de cada `fit` (PDF §9.7 y §11.5)."""
-    ridge = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=1.0))
+    ridge = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=alpha))
+    return DeltaRegressor(ridge, features)
+
+
+def build_models(features: list[str], gb_params: dict | None = None,
+                 ridge_alpha: float = 1.0) -> dict:
+    """Modelos a comparar, todos con la misma interfaz y las mismas columnas de entrada."""
     return {
         "persistencia": SignalBaseline(ANCHOR),
         "naive_estacional": SignalBaseline("same_time_yesterday"),
         "media_train": TrainMeanBaseline(),
         "media_por_hora": HourlyMeanBaseline(),
-        "ridge": DeltaRegressor(ridge, features),
+        "ridge": make_ridge(features, ridge_alpha),
         "gradient_boosting": make_gradient_boosting(features, **(gb_params or {})),
     }
 
@@ -95,6 +109,51 @@ def temporal_cv(models: dict, dev: pd.DataFrame, problem: str, n_splits: int = 5
                          "n_valid": len(valid), "valid_desde": valid.index[0],
                          "valid_hasta": valid.index[-1], **metrics})
     return pd.DataFrame(rows)
+
+
+def tune_ridge(dev: pd.DataFrame, problem: str, features: list[str], n_splits: int = 5,
+               gap: int = 3, alphas=RIDGE_ALPHAS) -> pd.DataFrame:
+    """Prueba cada `alpha` con la misma validación temporal que Gradient Boosting (solo
+    desarrollo). Devuelve una fila por `alpha`, ordenada de mejor a peor MAE."""
+    rows = []
+    for alpha in alphas:
+        cv = temporal_cv({"ridge": make_ridge(features, alpha)}, dev, problem,
+                         n_splits=n_splits, gap=gap)
+        rows.append({"alpha": alpha, **summarize_cv(cv).iloc[0].to_dict()})
+    return pd.DataFrame(rows).sort_values("mae_kw_mean").reset_index(drop=True)
+
+
+def feature_ablation(dev: pd.DataFrame, problem: str, groups: dict[str, list[str]],
+                     gb_params: dict | None = None, n_splits: int = 5, gap: int = 3,
+                     seed: int = 0) -> pd.DataFrame:
+    """Gradient Boosting con y sin cada grupo de variables (PDF §8 y §14.2).
+
+    Variantes, todas con los hiperparámetros elegidos y las mismas particiones:
+    - `todas`: el modelo de referencia.
+    - `sin_<grupo>`: quitando un grupo entero.
+    - `solo_historia_senal`: solo el pasado de la propia señal.
+    - `todas_mas_ruido`: añade una columna de ruido aleatorio, el equivalente a la variable
+      irrelevante del PDF (`tipo_pelicula_cine`). Si empeora, el modelo sobreajusta ruido.
+
+    Solo usa desarrollo: elegir variables con la prueba sería una fuga por selección (§9.6).
+    """
+    all_features = sum(groups.values(), [])
+    rng = np.random.default_rng(seed)
+    dev = dev.assign(**{NOISE_COLUMN: rng.normal(size=len(dev))})
+    variants = {"todas": all_features}
+    for name, cols in groups.items():
+        variants[f"sin_{name}"] = [c for c in all_features if c not in cols]
+    variants["solo_historia_senal"] = list(groups["historia_senal"])
+    variants["todas_mas_ruido"] = [*all_features, NOISE_COLUMN]
+
+    models = {name: make_gradient_boosting(cols, **(gb_params or {}))
+              for name, cols in variants.items()}
+    cv = temporal_cv(models, dev, problem, n_splits=n_splits, gap=gap)
+    summary = summarize_cv(cv).rename_axis("variante")
+    summary.insert(0, "n_variables", pd.Series({k: len(v) for k, v in variants.items()}))
+    reference = summary.loc["todas", "mae_kw_mean"]
+    summary.insert(1, "delta_mae_kw", summary["mae_kw_mean"] - reference)
+    return summary
 
 
 def summarize_cv(cv: pd.DataFrame, primary: str = "mae_kw") -> pd.DataFrame:
