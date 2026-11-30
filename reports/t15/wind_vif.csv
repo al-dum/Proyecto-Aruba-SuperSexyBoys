@@ -1,0 +1,34 @@
+variable,r2_auxiliar,vif,lectura
+now,1.0,inf,dependencia lineal perfecta
+lag_15min,1.0,inf,dependencia lineal perfecta
+diff_1h,1.0,inf,dependencia lineal perfecta
+diff_15min,1.0,inf,dependencia lineal perfecta
+lag_1h,1.0,inf,dependencia lineal perfecta
+wind_kmh_station_1_diff_15min,1.0,inf,dependencia lineal perfecta
+wind_kmh_station_2_diff_15min,1.0,inf,dependencia lineal perfecta
+wind_kmh_station_0_diff_15min,1.0,inf,dependencia lineal perfecta
+wind_kmh_station_2,1.0,inf,dependencia lineal perfecta
+wind_kmh_station_1,1.0,inf,dependencia lineal perfecta
+wind_kmh_station_0,1.0,inf,dependencia lineal perfecta
+mean_30min,0.9998615329008474,7221.932185481048,potencialmente problemática
+mean_1h,0.9996573099244476,2918.0885918215004,potencialmente problemática
+lag_10min,0.9988576633483912,875.3986826840132,potencialmente problemática
+lag_5min,0.9988543323468406,872.853481760026,potencialmente problemática
+lag_30min,0.9983303535011905,598.9291749559048,potencialmente problemática
+mean_3h,0.9981999252018863,555.5324706772664,potencialmente problemática
+temperature_c,0.9959266024257213,245.49530993842953,potencialmente problemática
+temperature_ewm_2h,0.9945106414770437,182.17064814004004,potencialmente problemática
+lag_2h,0.9942860139224332,175.00917685571855,potencialmente problemática
+hour_sin,0.977337455604257,44.12567196946531,potencialmente problemática
+wind_dir_sin,0.9657480793958093,29.195443127287028,potencialmente problemática
+wind_dir_cos,0.9656874708813272,29.143873263944364,potencialmente problemática
+hour_cos,0.949356383558156,19.7458252442998,potencialmente problemática
+temperature_diff_1h,0.9467676560571834,18.785571438939876,potencialmente problemática
+humidity_pct,0.8430054103209563,6.369646253698158,conviene investigar
+same_time_yesterday,0.7991083241333374,4.97780704793228,aceptable
+std_1h,0.666034152562256,2.9943181546023627,aceptable
+std_30min,0.57661021782208,2.3618897812223834,aceptable
+pressure_hpa,0.46604539947693924,1.872818398830916,aceptable
+std_3h,0.39462202739161334,1.6518605652123564,aceptable
+day_off,0.010450559986383445,1.0105609275937133,aceptable
+precipitation_mm,0.008674725756597002,1.0087506351164282,aceptable

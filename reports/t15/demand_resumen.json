@@ -7,13 +7,18 @@
     "min_samples_leaf": 50,
     "loss": "absolute_error"
   },
+  "ridge_alpha": 0.0001,
   "n_dev": 84512,
   "n_test": 21129,
   "model_path": "models/gb_t15_demand.pkl",
   "figures": [
     "reports/figures/t15_demand_real_vs_predicho.png",
     "reports/figures/t15_demand_error_por_hora.png",
-    "reports/figures/t15_demand_residuos.png"
+    "reports/figures/t15_demand_residuos.png",
+    "reports/figures/t15_demand_comparacion_cv.png",
+    "reports/figures/t15_demand_ablacion_variables.png",
+    "reports/figures/t15_demand_dispersion_real_predicho.png",
+    "reports/figures/t15_demand_matriz_correlacion.png"
   ],
   "test": {
     "gradient_boosting": {
@@ -24,10 +29,10 @@
       "mape_pct": 0.4646
     },
     "ridge": {
-      "mae_kw": 666.0305,
-      "rmse_kw": 847.1422,
+      "mae_kw": 666.0513,
+      "rmse_kw": 847.1871,
       "r2": 0.997,
-      "sesgo_kw": -24.7307,
+      "sesgo_kw": -25.5273,
       "mape_pct": 0.5361
     },
     "persistencia": {
