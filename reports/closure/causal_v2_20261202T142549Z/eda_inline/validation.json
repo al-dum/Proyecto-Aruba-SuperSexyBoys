@@ -1,0 +1,6 @@
+{
+  "status": "passed",
+  "image_png_outputs": 12,
+  "notebook_sha256": "c91595a47612d52726e3000d385efd8b537eac52f35c9b5ef0ba21c3d809e7bc",
+  "scope": "Captura inline de gráficas; sin cambios de cálculo ni entrenamiento."
+}

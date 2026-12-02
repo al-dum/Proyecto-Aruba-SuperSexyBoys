@@ -1,0 +1,192 @@
+7_train_t15.ipynb: celda 3/77
+7_train_t15.ipynb: celda 5/77
+7_train_t15.ipynb: celda 7/77
+7_train_t15.ipynb: celda 9/77
+7_train_t15.ipynb: celda 11/77
+7_train_t15.ipynb: celda 13/77
+7_train_t15.ipynb: celda 15/77
+7_train_t15.ipynb: celda 17/77
+7_train_t15.ipynb: celda 19/77
+7_train_t15.ipynb: celda 21/77
+7_train_t15.ipynb: celda 24/77
+7_train_t15.ipynb: celda 26/77
+7_train_t15.ipynb: celda 28/77
+7_train_t15.ipynb: celda 30/77
+7_train_t15.ipynb: celda 32/77
+7_train_t15.ipynb: celda 34/77
+7_train_t15.ipynb: celda 36/77
+7_train_t15.ipynb: celda 38/77
+7_train_t15.ipynb: celda 40/77
+7_train_t15.ipynb: celda 42/77
+7_train_t15.ipynb: celda 44/77
+7_train_t15.ipynb: celda 46/77
+7_train_t15.ipynb: celda 48/77
+Rejilla: 109,988 instantes, de 2025-09-01 00:20:00+00:00 a 2026-09-17 21:55:00+00:00
+7_train_t15.ipynb: celda 50/77
+[15:28:56] ===== wind: generación eólica (kW) a t+15 =====
+[15:28:56] desarrollo 84,512 filas (2025-09-01 a 2026-07-06), prueba 21,129 (2026-07-06 a 2026-09-17)
+[15:28:58] redundancia: 32 pares con |r| >= 0.95; VIF > 10 en 25 de 33 variables
+[15:28:58] T9: búsqueda de hiperparámetros (72 configuraciones x 5 folds)
+[15:29:47]   12/72 configuraciones
+[15:31:05]   24/72 configuraciones
+[15:32:56]   36/72 configuraciones
+[15:33:40]   48/72 configuraciones
+[15:34:51]   60/72 configuraciones
+[15:36:33]   72/72 configuraciones
+[15:36:33] mejor GB: {'learning_rate': 0.03, 'max_iter': 200, 'max_leaf_nodes': 31, 'min_samples_leaf': 50, 'loss': 'squared_error'} -> MAE CV 65.6 kW
+[15:36:33] T9: ajuste de alpha de Ridge con las mismas particiones
+[15:36:38] mejor Ridge: alpha=10000 -> MAE CV 74.3 kW
+[15:36:44] comparación CV (MAE kW):
+                   fit_seconds_mean  fit_seconds_std  predict_seconds_mean  predict_seconds_std  mae_kw_mean  mae_kw_std  rmse_kw_mean  rmse_kw_std  r2_mean  r2_std  sesgo_kw_mean  sesgo_kw_std  mae_kmh_mean  mae_kmh_std
+modelo                                                                                                                                                                                                                      
+gradient_boosting              0.88             0.23                  0.05                  0.0        65.55        3.59        108.90        26.83     0.99    0.00          -0.09          2.58          0.11         0.00
+ridge                          0.10             0.05                  0.01                  0.0        74.32        2.92        133.49        27.34     0.99    0.00          11.59         10.39          0.12         0.00
+persistencia                   0.00             0.00                  0.00                  0.0       102.15        4.14        162.59        24.74     0.99    0.00          -0.11          0.28          0.17         0.00
+media_por_hora                 0.00             0.00                  0.00                  0.0       416.62       39.36        661.22       113.42     0.78    0.06          17.68         80.66          0.70         0.06
+naive_estacional               0.00             0.00                  0.00                  0.0       575.82       48.77        905.31       154.83     0.58    0.11          -5.34         13.68          0.96         0.07
+media_train                    0.00             0.00                  0.00                  0.0      1187.45       33.15       1406.61        67.58    -0.01    0.01         -89.05         82.69          1.99         0.05
+[15:36:44] ablación de variables (Gradient Boosting, mismas particiones)
+[15:37:11] ablación (MAE kW):
+                     n_variables  mae_kw_mean  mae_kw_std  delta_mae_kw
+variante                                                               
+sin_estaciones                28        65.31        3.17         -0.25
+sin_meteorologia              26        65.38        3.85         -0.17
+todas_mas_ruido               35        65.53        3.60         -0.02
+todas                         34        65.55        3.59          0.00
+sin_historia_senal            18        67.65        3.90          2.10
+solo_historia_senal           16        70.69        2.94          5.14
+sin_calendario                30        71.53        4.38          5.98
+[15:37:11] Selección cerrada antes de prueba: gradient_boosting__sin_meteorologia
+[15:37:13] prueba:
+           modelo   mae_kw  rmse_kw     r2  sesgo_kw  mae_kmh
+     seleccionado   63.783   97.876  0.996    -0.494    0.105
+gradient_boosting   64.822  101.666  0.996     0.311    0.106
+            ridge   75.210  146.056  0.991     7.807    0.124
+     persistencia  106.404  181.612  0.986     0.190    0.175
+   media_por_hora  423.965  792.810  0.735    -1.679    0.705
+ naive_estacional  600.042 1095.679  0.494     4.378    0.974
+      media_train 1244.097 1543.476 -0.004  -101.981    2.081
+[15:37:14] umbrales:
+           modelo  acierto_alerta  recall_critico  falsas_alarmas_criticas  criticas_no_avisadas  mae_kw_cerca_umbral  n_cerca_umbral
+     persistencia           0.976           0.960                      245                   248              104.547           10141
+ naive_estacional           0.873           0.800                     1222                  1233              483.361           10141
+      media_train           0.703           0.000                        0                  6152              913.443           10141
+   media_por_hora           0.912           0.935                     1351                   399              347.938           10141
+            ridge           0.982           0.979                      243                   131               73.266           10141
+gradient_boosting           0.988           0.981                      136                   114               56.556           10141
+     seleccionado           0.988           0.982                      139                   111               55.833           10141
+[15:37:20] horizontes (MAE kW):
+modelo     gradient_boosting  persistencia  ridge
+horizonte                                        
+5min                    38.2          46.8   40.1
+15min                   64.8         106.4   75.2
+30min                   92.8         193.8  117.3
+1h                     136.0         365.0  185.6
+[15:37:22] exportado y recarga comprobada: models/t15_wind.pkl
+[15:37:22] ===== demand: consumo de la isla (kW) a t+15 =====
+[15:37:22] desarrollo 84,512 filas (2025-09-01 a 2026-07-06), prueba 21,129 (2026-07-06 a 2026-09-17)
+[15:37:23] redundancia: 35 pares con |r| >= 0.95; VIF > 10 en 18 de 28 variables
+[15:37:23] T9: búsqueda de hiperparámetros (72 configuraciones x 5 folds)
+[15:38:09]   12/72 configuraciones
+[15:39:20]   24/72 configuraciones
+[15:41:02]   36/72 configuraciones
+[15:41:42]   48/72 configuraciones
+[15:42:46]   60/72 configuraciones
+[15:44:21]   72/72 configuraciones
+[15:44:21] mejor GB: {'learning_rate': 0.03, 'max_iter': 200, 'max_leaf_nodes': 31, 'min_samples_leaf': 500, 'loss': 'squared_error'} -> MAE CV 465.5 kW
+[15:44:21] T9: ajuste de alpha de Ridge con las mismas particiones
+[15:44:26] mejor Ridge: alpha=0.0001 -> MAE CV 565.9 kW
+[15:44:30] comparación CV (MAE kW):
+                   fit_seconds_mean  fit_seconds_std  predict_seconds_mean  predict_seconds_std  mae_kw_mean  mae_kw_std  rmse_kw_mean  rmse_kw_std  r2_mean  r2_std  sesgo_kw_mean  sesgo_kw_std  mape_pct_mean  mape_pct_std
+modelo                                                                                                                                                                                                                        
+gradient_boosting              0.81             0.31                  0.04                  0.0       465.51       40.44        591.38        52.29     1.00    0.00          -4.54         61.24           0.43          0.00
+ridge                          0.08             0.04                  0.01                  0.0       565.86       36.18        717.82        49.34     1.00    0.00          27.81        211.40           0.52          0.03
+persistencia                   0.00             0.00                  0.00                  0.0       951.21       84.51       1178.93       104.39     0.99    0.00           1.16          3.93           0.88          0.01
+naive_estacional               0.00             0.00                  0.00                  0.0      3938.52      237.84       5023.36       307.26     0.85    0.02          17.16        295.64           3.66          0.21
+media_por_hora                 0.00             0.00                  0.00                  0.0     10464.37     4050.67      11663.73      3788.70     0.09    0.61        1888.54      11927.55           9.75          3.80
+media_train                    0.00             0.00                  0.00                  0.0     13751.07     2475.95      16668.72      2903.23    -0.73    0.62        1876.75      11925.75          13.17          2.44
+[15:44:30] ablación de variables (Gradient Boosting, mismas particiones)
+[15:44:56] ablación (MAE kW):
+                     n_variables  mae_kw_mean  mae_kw_std  delta_mae_kw
+variante                                                               
+sin_meteorologia              21       463.45       40.12         -2.06
+todas                         29       465.51       40.44          0.00
+todas_mas_ruido               30       465.62       40.01          0.11
+sin_historia_senal            13       465.67       38.70          0.16
+sin_viento_parque             28       466.55       41.05          1.04
+sin_calendario                25       519.03       45.46         53.52
+solo_historia_senal           16       540.97       46.06         75.46
+[15:44:56] Selección cerrada antes de prueba: gradient_boosting__sin_historia_senal
+[15:44:58] prueba:
+           modelo    mae_kw   rmse_kw     r2   sesgo_kw  mape_pct
+     seleccionado   524.071   661.657  0.998      0.577     0.427
+gradient_boosting   525.776   663.029  0.998    -18.755     0.428
+            ridge   610.884   774.679  0.997    -13.425     0.496
+     persistencia  1083.613  1338.330  0.991     -1.508     0.885
+ naive_estacional  4007.776  5161.018  0.867    -65.920     3.259
+   media_por_hora 13143.511 13963.723  0.028 -13142.707    10.569
+      media_train 16088.339 19349.535 -0.867 -13186.104    12.368
+[15:44:58] umbrales:
+           modelo  mae_kw_pico_10pct  n_pico  n_calor  mae_kw_calor
+     persistencia           1247.864    2113     8014      1445.433
+ naive_estacional           4401.815    2113     8014      3807.831
+      media_train          36357.504    2113     8014     18989.219
+   media_por_hora          18273.451    2113     8014     13667.702
+            ridge            778.503    2113     8014       641.863
+gradient_boosting            615.474    2113     8014       536.961
+     seleccionado            610.585    2113     8014       539.674
+[15:45:05] horizontes (MAE kW):
+modelo     gradient_boosting  persistencia   ridge
+horizonte                                         
+5min                   301.2         436.7   319.7
+15min                  525.8        1083.6   610.9
+30min                  748.1        2028.0   976.9
+1h                    1077.6        3873.0  1648.9
+[15:45:06] exportado y recarga comprobada: models/t15_demand.pkl
+[15:45:06] listo
+7_train_t15.ipynb: celda 52/77
+7_train_t15.ipynb: celda 54/77
+== generación eólica (kW)
+lectura
+potencialmente problemática    14
+dependencia lineal perfecta    11
+aceptable                       7
+conviene investigar             1
+Pares con |r| >= 0,95: 32
+== consumo de la isla (kW)
+lectura
+potencialmente problemática    13
+aceptable                       7
+dependencia lineal perfecta     5
+conviene investigar             3
+Pares con |r| >= 0,95: 35
+7_train_t15.ipynb: celda 56/77
+== generación eólica (kW)
+== consumo de la isla (kW)
+7_train_t15.ipynb: celda 58/77
+== generación eólica (kW)
+== consumo de la isla (kW)
+7_train_t15.ipynb: celda 60/77
+== generación eólica (kW)
+== consumo de la isla (kW)
+7_train_t15.ipynb: celda 62/77
+== generación eólica (kW)
+== consumo de la isla (kW)
+7_train_t15.ipynb: celda 64/77
+Selección cerrada en desarrollo: {'candidate': 'gradient_boosting__sin_meteorologia', 'algorithm': 'gradient_boosting', 'variant': 'sin_meteorologia', 'features': ['now', 'lag_5min', 'lag_10min', 'lag_15min', 'lag_30min', 'lag_1h', 'lag_2h', 'diff_15min', 'diff_1h', 'mean_30min', 'std_30min', 'mean_1h', 'std_1h', 'mean_3h', 'std_3h', 'same_time_yesterday', 'hour_sin', 'hour_cos', 'day_of_week', 'day_off', 'wind_kmh_station_0', 'wind_kmh_station_1', 'wind_kmh_station_2', 'wind_kmh_station_0_diff_15min', 'wind_kmh_station_1_diff_15min', 'wind_kmh_station_2_diff_15min'], 'inputs': ['now', 'lag_5min', 'lag_10min', 'lag_15min', 'lag_30min', 'lag_1h', 'lag_2h', 'diff_15min', 'diff_1h', 'mean_30min', 'std_30min', 'mean_1h', 'std_1h', 'mean_3h', 'std_3h', 'same_time_yesterday', 'hour_sin', 'hour_cos', 'day_of_week', 'day_off', 'wind_kmh_station_0', 'wind_kmh_station_1', 'wind_kmh_station_2', 'wind_kmh_station_0_diff_15min', 'wind_kmh_station_1_diff_15min', 'wind_kmh_station_2_diff_15min'], 'mae_kw_mean': 65.3845944297098, 'tolerance': 0.01, 'rule': 'MAE <= mejor*(1+tolerancia); complejidad, entradas, MAE, dispersión', 'selection_data': 'development_only'}
+Selección cerrada en desarrollo: {'candidate': 'gradient_boosting__sin_historia_senal', 'algorithm': 'gradient_boosting', 'variant': 'sin_historia_senal', 'features': ['temperature_c', 'humidity_pct', 'pressure_hpa', 'precipitation_mm', 'wind_dir_sin', 'wind_dir_cos', 'temperature_ewm_2h', 'temperature_diff_1h', 'hour_sin', 'hour_cos', 'day_of_week', 'day_off', 'park_wind_kmh'], 'inputs': ['temperature_c', 'humidity_pct', 'pressure_hpa', 'precipitation_mm', 'wind_dir_sin', 'wind_dir_cos', 'temperature_ewm_2h', 'temperature_diff_1h', 'hour_sin', 'hour_cos', 'day_of_week', 'day_off', 'park_wind_kmh', 'now'], 'mae_kw_mean': 465.67449437868675, 'tolerance': 0.01, 'rule': 'MAE <= mejor*(1+tolerancia); complejidad, entradas, MAE, dispersión', 'selection_data': 'development_only'}
+7_train_t15.ipynb: celda 66/77
+== generación eólica (kW)
+== consumo de la isla (kW)
+7_train_t15.ipynb: celda 68/77
+== generación eólica (kW): MAE por hora local (kW)
+Alertas o segmentos de demanda:
+== consumo de la isla (kW): MAE por hora local (kW)
+Alertas o segmentos de demanda:
+7_train_t15.ipynb: celda 70/77
+Auditoría histórica omitida; activar RUN_WIND_AUDIT con wind en PROBLEMS.
+7_train_t15.ipynb: celda 72/77
+== generación eólica (kW): MAE por horizonte (kW)
+== consumo de la isla (kW): MAE por horizonte (kW)
+7_train_t15.ipynb: celda 74/77
+7_train_t15.ipynb: celda 76/77

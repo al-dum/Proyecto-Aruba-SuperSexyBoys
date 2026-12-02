@@ -1,0 +1,895 @@
+{
+  "run_id": "causal_v2_20261202T142549Z",
+  "started_utc": "2026-12-02T14:25:49.162837+00:00",
+  "status": "passed",
+  "evaluation_status": "historical_reassessment_not_independent",
+  "configuration": {
+    "problems": [
+      "wind",
+      "demand"
+    ],
+    "n_splits": 5,
+    "test_fraction": 0.2,
+    "selection_tolerance": 0.01,
+    "run_wind_audit": false
+  },
+  "backup": "data/interim/experiment_closure/causal_v2_20261202T142549Z/baseline",
+  "phases": [
+    {
+      "name": "Conservar benchmark y fijar procedencia",
+      "started_utc": "2026-12-02T14:25:49.163199+00:00",
+      "status": "passed",
+      "seconds": 7.896
+    },
+    {
+      "name": "Regenerar pasos 0–5 causales",
+      "started_utc": "2026-12-02T14:25:57.059563+00:00",
+      "status": "passed",
+      "seconds": 78.725
+    },
+    {
+      "name": "Ejecutar 0_data_cleaning.ipynb",
+      "started_utc": "2026-12-02T14:27:16.189220+00:00",
+      "status": "passed",
+      "seconds": 38.094
+    },
+    {
+      "name": "Ejecutar 1_filter_stations.ipynb",
+      "started_utc": "2026-12-02T14:27:54.283304+00:00",
+      "status": "passed",
+      "seconds": 0.947
+    },
+    {
+      "name": "Ejecutar 2_data_validation.ipynb",
+      "started_utc": "2026-12-02T14:27:55.230354+00:00",
+      "status": "passed",
+      "seconds": 18.707
+    },
+    {
+      "name": "Ejecutar 3_calculate_security_umbrals.ipynb",
+      "started_utc": "2026-12-02T14:28:13.937821+00:00",
+      "status": "passed",
+      "seconds": 5.014
+    },
+    {
+      "name": "Ejecutar 4_eolic_generation_lag_features.ipynb",
+      "started_utc": "2026-12-02T14:28:18.952152+00:00",
+      "status": "passed",
+      "seconds": 9.206
+    },
+    {
+      "name": "Ejecutar 5_island_consumption.ipynb",
+      "started_utc": "2026-12-02T14:28:28.158178+00:00",
+      "status": "passed",
+      "seconds": 10.722
+    },
+    {
+      "name": "Tests antes del entrenamiento",
+      "started_utc": "2026-12-02T14:28:39.265746+00:00",
+      "status": "passed",
+      "seconds": 9.084
+    },
+    {
+      "name": "Ejecutar EDA completo",
+      "started_utc": "2026-12-02T14:28:48.350679+00:00",
+      "status": "passed",
+      "seconds": 5.122
+    },
+    {
+      "name": "Ejecutar entrenamiento completo",
+      "started_utc": "2026-12-02T14:28:53.473435+00:00",
+      "status": "passed",
+      "seconds": 973.68
+    },
+    {
+      "name": "Validar selección, exportación e inferencia API/CLI",
+      "started_utc": "2026-12-02T14:45:07.154192+00:00",
+      "status": "passed",
+      "seconds": 9.226
+    },
+    {
+      "name": "Tests finales",
+      "started_utc": "2026-12-02T14:45:16.380796+00:00",
+      "status": "passed",
+      "seconds": 8.48
+    }
+  ],
+  "baseline_files": {
+    "README.md": {
+      "bytes": 9234,
+      "sha256": "76531bea539a513127fa7ce50170e8b4da6f73ef197cdeb1b5a341a0b8727a9b"
+    },
+    "data/processed/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "data/processed/0_cleaning/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "data/processed/0_cleaning/aruba_readings_cleaned.csv": {
+      "bytes": 319840014,
+      "sha256": "985f9bb00cb3aef507fdd2539193d40357dc9f2ff33906b5a857e53465e05cab"
+    },
+    "data/processed/0_cleaning/aruba_readings_cleaned.json": {
+      "bytes": 1132378275,
+      "sha256": "8b2ec8e166840a148f51f3b48b62d1e8a45929d0fc4cbefa541c7d19b907864b"
+    },
+    "data/processed/0_cleaning/data_cleaning_report.json": {
+      "bytes": 356,
+      "sha256": "8254cc16ac3a0324f8a55e26608a2a88e03cc3e59991acadb3fba2d9f04906ae"
+    },
+    "data/processed/1_station_filtering/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "data/processed/1_station_filtering/aruba_stations_ordered_by_distance_m.json": {
+      "bytes": 581,
+      "sha256": "9e59f58d1314bbb3594aa15f1ea08670b8a4f6a40586e17cb7d66eaae6fcbfb3"
+    },
+    "data/processed/2_data_validation/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "data/processed/2_data_validation/aruba_reading_filtered_by_station_distance.csv": {
+      "bytes": 78376377,
+      "sha256": "8effcd98011cc12bbdb88e7e6be9a8189e76fc5c5c68a5ae6a19eb825b99a59a"
+    },
+    "data/processed/2_data_validation/aruba_reading_filtered_by_station_distance.json": {
+      "bytes": 157299051,
+      "sha256": "80cef77c49ae33ecf430918b8be4a34baf037042bef40e83ee5d96ec0f86c69e"
+    },
+    "data/processed/3_security_thresholds/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "data/processed/3_security_thresholds/aruba_readings_with_security_thresholds.csv": {
+      "bytes": 81211002,
+      "sha256": "fa26ff9610977898b6e66ca39abb7d192a09b497b48ed53ee86db6c55a1f9b72"
+    },
+    "data/processed/3_security_thresholds/aruba_readings_with_security_thresholds.json": {
+      "bytes": 338870917,
+      "sha256": "635c55247c816eba3c5c3167d7d1f9a38bcd71e575f1f632f30f3a96b2694bf2"
+    },
+    "data/processed/4_eolic_lag_features/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "data/processed/4_eolic_lag_features/aruba_readings_with_eolic_lags.csv": {
+      "bytes": 109947393,
+      "sha256": "1b0cf47b86552175c193a1f45fcc060e405cb7ae7e144ecbd4a2040b5dad5e13"
+    },
+    "data/processed/4_eolic_lag_features/aruba_readings_with_eolic_lags.json": {
+      "bytes": 415674700,
+      "sha256": "c603101a71ad89d3f971b2592459936fe7605ebfc0104d17f63d733b49b4633a"
+    },
+    "data/processed/5_island_consumption/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "data/processed/5_island_consumption/aruba_readings_with_consumption.csv": {
+      "bytes": 113008948,
+      "sha256": "a3fb63c7de603a8f8f3c55bb735be2b90a9997fbd9780911e7f6946a2ea5ddee"
+    },
+    "data/processed/5_island_consumption/aruba_readings_with_consumption.json": {
+      "bytes": 428879206,
+      "sha256": "8a7a95cea1df0966cbd0614662c9e847b0a62f5415646ce3ca8ff4b8ae0e2b81"
+    },
+    "data/processed/5_island_consumption/aruba_readings_with_consumption.metadata.json": {
+      "bytes": 296,
+      "sha256": "7a6849b2fca2f267eef628b0eb9fe1d4fa547b363ac674b8468b2d6bc9c7b4e7"
+    },
+    "data/processed/external/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "data/processed/external/energy_consumption_2015_2024_clean.xlsx": {
+      "bytes": 55542,
+      "sha256": "d5cda5ddd736fffd2b6bbd2e8ce0265986024eba28bf1ab8b99383ec5a2e4657"
+    },
+    "data/processed/ingestion_consumption/aruba_base_limpio.csv": {
+      "bytes": 430108254,
+      "sha256": "2c6476b2e28c70a7e08de20ae9d1c37d6c7ba52972143a359883926f3ab34305"
+    },
+    "data/processed/ingestion_consumption/aruba_base_limpio.json": {
+      "bytes": 1423367900,
+      "sha256": "3523ff456ab8a8c61956c9b275dfd005ff1072a7ebe6fe848c52c804a9beb5a7"
+    },
+    "docs/DIAGNOSTICO_PICO_EOLICO_18H.md": {
+      "bytes": 8873,
+      "sha256": "9efb6be559bc295fc05d639663897aa47ea83e6a435dccb56656982d05c93e7f"
+    },
+    "docs/EntrenamientoML.pdf": {
+      "bytes": 4498284,
+      "sha256": "3d6c512962ea1faa8bc03f1947508408781c7dc5e0bb71e6d7ab5623d93fea65"
+    },
+    "docs/METODOLOGIA.md": {
+      "bytes": 20162,
+      "sha256": "d649008c3373733c941c168f097276afc46841b0dbb490ccdd9cee027a3141d7"
+    },
+    "docs/MODELO_GRADIENT_BOOSTING.md": {
+      "bytes": 7812,
+      "sha256": "e81ebb5f7c278e890a9c84a6986f330f119a418d0c804f92cd5ed8ca09561cf6"
+    },
+    "docs/ProductbrochureV90_3_0_UK.pdf": {
+      "bytes": 966677,
+      "sha256": "00bde5a09a72ed0fe2642414f6a3d41468d8fb2fabff0e1cf95621290640b455"
+    },
+    "docs/RESULTADOS_T9_T10.md": {
+      "bytes": 22100,
+      "sha256": "14a89ca857f2de800fdde847c5ab0735f0de41e540d79635b48fbcb01f8a4724"
+    },
+    "docs/umbrales-seguridad-aruba.md": {
+      "bytes": 11237,
+      "sha256": "5ebc9eab96e611d89e65374e1e4c5b176b4f78852b413c4216a203d74ff6cc9e"
+    },
+    "models/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "models/gb_t15_demand.pkl": {
+      "bytes": 784423,
+      "sha256": "39b46f4a5897b3f10d1b2d3d16b05f58a1108a7b3031347635026c1ce40aede0"
+    },
+    "models/gb_t15_wind.pkl": {
+      "bytes": 791293,
+      "sha256": "321e7941c14720f86a57a47b9397609d8b9642d3db2895605d24c5a664f77b46"
+    },
+    "notebooks/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "notebooks/0_data_cleaning.ipynb": {
+      "bytes": 29559,
+      "sha256": "48ecc3ac493e1d0a5a29f460a7f2277cbfa5538e3c1464188cc45a6067386f85"
+    },
+    "notebooks/1_filter_stations.ipynb": {
+      "bytes": 12292,
+      "sha256": "49a5d4bb9791b2b1b8461c4036bc3a531837dde35c877cb6f018a51bf32a9c2f"
+    },
+    "notebooks/2_data_validation.ipynb": {
+      "bytes": 15928,
+      "sha256": "884147e16e44cf41f09770589f45d6b94068871bd98518e8a5853125945cfc4a"
+    },
+    "notebooks/3_calculate_security_umbrals.ipynb": {
+      "bytes": 15958,
+      "sha256": "d6bf908f0e3189d25ef69a0865e91b130f8582f259121a5d83bae51a1b923075"
+    },
+    "notebooks/4_eolic_generation_lag_features.ipynb": {
+      "bytes": 35720,
+      "sha256": "92209382835f78df475200ef7d82738371badc0707d673723043ad9c79deecca"
+    },
+    "notebooks/5_island_consumption.ipynb": {
+      "bytes": 9745,
+      "sha256": "347e7fb7da8b4b343296be776059b0f2b8b9112e2db256e97846cce23a97394f"
+    },
+    "notebooks/6_eda_notebook.ipynb": {
+      "bytes": 2305575,
+      "sha256": "0d51375d70bf8975bb45f11cb48b7261b3368163be283571d51e0d67e88e445a"
+    },
+    "notebooks/7_train_t15.ipynb": {
+      "bytes": 585000,
+      "sha256": "fc20f1072efb907c17372c178b67328734ccdf91cefc3928b993612221ded591"
+    },
+    "notebooks/aruba_satellite_map.html": {
+      "bytes": 15442,
+      "sha256": "ea4455deb371cf6d4aa06c51050b6acca6c5e4a4d87a0c3793484376f73e47fd"
+    },
+    "notebooks/map.py": {
+      "bytes": 684,
+      "sha256": "c146c52b4749a1c4f12c42f71fb780e4c1f68b3c0ada426a9b24daaecd970441"
+    },
+    "pyproject.toml": {
+      "bytes": 383,
+      "sha256": "5271621176c1ec5327b247dd0c8b4d8249b2f4f5e8f407b80d8d018c329c82c8"
+    },
+    "reports/figures/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "reports/figures/t15_demand_ablacion_variables.png": {
+      "bytes": 41553,
+      "sha256": "3934db7b4e96c96a1c5152487fba454201241c2d69f34f21f812477d72472575"
+    },
+    "reports/figures/t15_demand_comparacion_cv.png": {
+      "bytes": 35497,
+      "sha256": "8a07333c26003a61fd5b4426a6884a001c3cf12e5938a7da7946db9fc229d105"
+    },
+    "reports/figures/t15_demand_dispersion_real_predicho.png": {
+      "bytes": 73555,
+      "sha256": "fd031883c4e1676348fe0d21864b56ca242b67f255c10d69d101919d0e88f32f"
+    },
+    "reports/figures/t15_demand_error_por_hora.png": {
+      "bytes": 63889,
+      "sha256": "6e67efcb7a9a7ff804bd9e11d0269aa293d5a14dc90283127036c94887679b5a"
+    },
+    "reports/figures/t15_demand_matriz_correlacion.png": {
+      "bytes": 115462,
+      "sha256": "2b305cbb575e3f63f89cc7a6f731b85c1e9a40716cdc34e434979cd707e2a454"
+    },
+    "reports/figures/t15_demand_real_vs_predicho.png": {
+      "bytes": 87842,
+      "sha256": "9333f3d3bfbe6db3a35e84bffe66c87b6ddc99878da690ee5fe36208cb680651"
+    },
+    "reports/figures/t15_demand_residuos.png": {
+      "bytes": 21447,
+      "sha256": "a2dffe7965081a4ed396fbb95b6e3edd663cbe60424c616e52a60e56818adc07"
+    },
+    "reports/figures/t15_wind_ablacion_variables.png": {
+      "bytes": 40258,
+      "sha256": "896e22523b973602f0c9c05b1355b075f663d9d2285a6d1f7fabb4aeeb83ab8a"
+    },
+    "reports/figures/t15_wind_comparacion_cv.png": {
+      "bytes": 33984,
+      "sha256": "f05c82dc41d74120f6466d3aefe5a778add5a4dbbbc7e1a3984f71fb9baae5e4"
+    },
+    "reports/figures/t15_wind_dispersion_real_predicho.png": {
+      "bytes": 71463,
+      "sha256": "d747870d7c7b2b2b8eb3d2bdd60b482329e0e8b271345bfa54360fa20b49f741"
+    },
+    "reports/figures/t15_wind_error_por_hora.png": {
+      "bytes": 69181,
+      "sha256": "3f8816ee0b060a5626fabdfab625d3555f11954ced419973e595e17df10c7a8d"
+    },
+    "reports/figures/t15_wind_matriz_correlacion.png": {
+      "bytes": 147663,
+      "sha256": "f4f24a8f27cff183aebfcbd6e3b2c587d7e90eb9811fdd9162cf4e8b872c4772"
+    },
+    "reports/figures/t15_wind_real_vs_predicho.png": {
+      "bytes": 102553,
+      "sha256": "c8a7d05e91d9503989db929445036e75be2f042fd06c4d83942643ce64912b4f"
+    },
+    "reports/figures/t15_wind_residuos.png": {
+      "bytes": 19858,
+      "sha256": "d40a98123b4c9e123800197df7852d969b0c2d082c5b13c4f86be7ac318f7f67"
+    },
+    "reports/t15/demand_ablacion_variables.csv": {
+      "bytes": 1742,
+      "sha256": "0add1e466aad73c6b1a52cc506bd82d0823c37a95ed2bab8b388c17f01a41128"
+    },
+    "reports/t15/demand_correlacion_variables.csv": {
+      "bytes": 17135,
+      "sha256": "8e5a1fe3f925ed5f41efeb9ac9f1479b49eab1806aa2bc11565c213afd8f6b33"
+    },
+    "reports/t15/demand_cv_comparacion.csv": {
+      "bytes": 1335,
+      "sha256": "bc3dbfa0f3e9ca043b884af1d9227b512899a3691949fdc39df6687a3091eced"
+    },
+    "reports/t15/demand_cv_por_fold.csv": {
+      "bytes": 5271,
+      "sha256": "f904ef516655067c19e98d06ac96a2a1fc3ba3b19b32afd9c23a68294425eb21"
+    },
+    "reports/t15/demand_gb_experimentos.csv": {
+      "bytes": 17366,
+      "sha256": "1cb3d4351b7fcad905ddaa1c1306c275283037938ae8663f9b1c3232b2e3fb0d"
+    },
+    "reports/t15/demand_pares_correlados.csv": {
+      "bytes": 1255,
+      "sha256": "03050c323af019cdcacbc84144addef77bf03ef3e9ee736896c599479f8551f5"
+    },
+    "reports/t15/demand_resumen.json": {
+      "bytes": 1654,
+      "sha256": "f004a459745f923f36cb5d00e58abf4ddf77d8ef27c7d95abb806e944dc02283"
+    },
+    "reports/t15/demand_ridge_experimentos.csv": {
+      "bytes": 2088,
+      "sha256": "aee237d3b2a9c367f873bbc1e21875b8f9d3991cee72662c40b7a59e54e182fb"
+    },
+    "reports/t15/demand_test_error_por_hora.csv": {
+      "bytes": 2786,
+      "sha256": "f6b603eebd9b3d56f51a7bf0e00f6e4933fef13aaf4a5683e5ba12f6e5e235ac"
+    },
+    "reports/t15/demand_test_horizontes.csv": {
+      "bytes": 1391,
+      "sha256": "9a1a353cc6b7453e386f47d92ed8af4f4958acaacd064aeae3861f6174ead11b"
+    },
+    "reports/t15/demand_test_metricas.csv": {
+      "bytes": 689,
+      "sha256": "8acff31d31ca99e895798530e34fa0d4017f888979c0f7e466a38c9450cb33a7"
+    },
+    "reports/t15/demand_test_umbrales.csv": {
+      "bytes": 412,
+      "sha256": "a4fd9d10305e8cd2d2d55642ed08e90f70dcd1a4ee116c6881966af0b6a745df"
+    },
+    "reports/t15/demand_vif.csv": {
+      "bytes": 1882,
+      "sha256": "de63f487b7d0ae117515d624118c7c10e870c39d22030db97c02b86edef3da8f"
+    },
+    "reports/t15/wind_ablacion_variables.csv": {
+      "bytes": 1753,
+      "sha256": "b43d2e60cafef589d902d972f13e904e859f8b2ecb670466f03d25edbf1bf2d7"
+    },
+    "reports/t15/wind_correlacion_variables.csv": {
+      "bytes": 23663,
+      "sha256": "41ea20d21b51819c94f9c3ac523e5bf7a3b0ce0821408331ce8fccf4c013ad56"
+    },
+    "reports/t15/wind_cv_comparacion.csv": {
+      "bytes": 1345,
+      "sha256": "523ca11ab70eb6b2f6f275f491b5e376efa59c0d6465141766a647ca7d53b45f"
+    },
+    "reports/t15/wind_cv_por_fold.csv": {
+      "bytes": 5312,
+      "sha256": "9aa8a7720513fbf2268754386dad830c1655062f8917834cea58f0e4e83b7e91"
+    },
+    "reports/t15/wind_gb_experimentos.csv": {
+      "bytes": 17529,
+      "sha256": "f307308860d694c73ea1799fd3e2b7e54bd238a891e65ca3b5c8b48a48a63b8e"
+    },
+    "reports/t15/wind_pares_correlados.csv": {
+      "bytes": 1193,
+      "sha256": "d3132ce0a59e033e7718ffd859da04119663cf72fe63d9f765ba47b54c2e8d74"
+    },
+    "reports/t15/wind_resumen.json": {
+      "bytes": 1603,
+      "sha256": "6d87a48a4595fa03c377a6086bfa3e69c5de933ec61712caaa5e69d246f0f19c"
+    },
+    "reports/t15/wind_ridge_experimentos.csv": {
+      "bytes": 2098,
+      "sha256": "4a73b1257f3611b789f30d0dedc0cc1ff1d7cef6d7c0f07a9db1704b4d5bbf0c"
+    },
+    "reports/t15/wind_spike_episodio_crudo.csv": {
+      "bytes": 452,
+      "sha256": "009ea1ed77bb5fc6ce103cae0599da46c8c082c06a647d22aec2c8be3d6d8c46"
+    },
+    "reports/t15/wind_spike_franjas_18h.csv": {
+      "bytes": 299,
+      "sha256": "2eca0a2a0c601283df3182bc949d06ca8f26d130bab910c0016f0e65ea6e11e5"
+    },
+    "reports/t15/wind_spike_por_minuto.csv": {
+      "bytes": 18668,
+      "sha256": "d3b7c0950240a373ae1c06f82e0b025a01e7cd9996746cd80a8411e7090c9db4"
+    },
+    "reports/t15/wind_spike_reloj_anual.csv": {
+      "bytes": 20452,
+      "sha256": "0dcb775eba8483c963eaf3210e627e475740638e75e6cb98bb482d37c943db0e"
+    },
+    "reports/t15/wind_spike_resumen.json": {
+      "bytes": 362,
+      "sha256": "2411ded7ab498e0488a86113b3ce1429e824aa582ad60fb27e9b36fb1d8dd074"
+    },
+    "reports/t15/wind_test_error_por_hora.csv": {
+      "bytes": 2778,
+      "sha256": "53a92e87e0f5ac4de474202b6d9afe1d5af48e3f346a04c9fe79e278ece73bf3"
+    },
+    "reports/t15/wind_test_horizontes.csv": {
+      "bytes": 1388,
+      "sha256": "eda0bd38da1c73004c24d1458c661308485bfbbe11df140f701dbbe741b0108a"
+    },
+    "reports/t15/wind_test_metricas.csv": {
+      "bytes": 691,
+      "sha256": "72f0747cdf418aa5d0b9ac6f085250fa07ee25fd561b0a7aa4b78167ec9cb7df"
+    },
+    "reports/t15/wind_test_umbrales.csv": {
+      "bytes": 603,
+      "sha256": "f17f41f7ba8cd6f90ff46083f7442f4ee8144842f4962ea0af59b4790b09ee80"
+    },
+    "reports/t15/wind_vif.csv": {
+      "bytes": 2191,
+      "sha256": "721240a830bd00419f6bd0980f48c6200fe7a9e9ccc0452fa879375a390fa80d"
+    },
+    "requirements.txt": {
+      "bytes": 111,
+      "sha256": "07f476058281c30983b1e0687144e54e1e03b689d846e66f8cfcb9579b1698d9"
+    },
+    "source_head.tar": {
+      "bytes": 8980480,
+      "sha256": "ec61679f32a90240dff3a7b744e0ddeb7017515beea709a1047026682bfba48c"
+    }
+  },
+  "source_commit": "7fdbf1faae2cbba2c0a39dd6aca9630121f5386a",
+  "raw_inputs": {
+    "data/raw/readings/aruba_readings_20260924.json": "1741c248f36e3faad1a9e2a57e088a36abc3a393149a2549f822f38e33eeaaa6",
+    "data/raw/aruba_stations.json": "7381858d1dc8a571c7ead4f4244c03b732ebf20109a9f6ba0db56c17f030520a",
+    "data/external/aruba_energy_consumption_2015_2024.xlsx": "35d97b3fbbb177df1d156c4b382ec921d3776e0eaaf9d06372145c3087b16a5c"
+  },
+  "thread_limits": {
+    "OMP_NUM_THREADS": "2",
+    "OPENBLAS_NUM_THREADS": "2",
+    "MKL_NUM_THREADS": "2",
+    "NUMEXPR_NUM_THREADS": "2"
+  },
+  "executed_notebooks": [
+    {
+      "path": "notebooks/0_data_cleaning.ipynb",
+      "sha256": "7fe02a4316f75ac8a0ae769df5972c1507a5d6683a87b829e9454c222c867481",
+      "code_cells": 7,
+      "error_outputs": 0
+    },
+    {
+      "path": "notebooks/1_filter_stations.ipynb",
+      "sha256": "2e1e9c3076afc96681fc9bb3f781575a96c1279e1ee1b6fef23fed3c49d6fbfc",
+      "code_cells": 10,
+      "error_outputs": 0
+    },
+    {
+      "path": "notebooks/2_data_validation.ipynb",
+      "sha256": "b2eadfed246997b15e935562fa35548490a7929311c1f780eb9a92b2091671e5",
+      "code_cells": 4,
+      "error_outputs": 0
+    },
+    {
+      "path": "notebooks/3_calculate_security_umbrals.ipynb",
+      "sha256": "a0c0d5436598045ee81f4f6afe0a0d901925ac5299ac676293f151784919420d",
+      "code_cells": 9,
+      "error_outputs": 0
+    },
+    {
+      "path": "notebooks/4_eolic_generation_lag_features.ipynb",
+      "sha256": "9d679a69fe4e227105688d3364ad74768298acee2b8a265181bfdd36ce44f190",
+      "code_cells": 9,
+      "error_outputs": 0
+    },
+    {
+      "path": "notebooks/5_island_consumption.ipynb",
+      "sha256": "50f5759b06e2508da39c50276b6a63fa5f0542cea20a8db90e4f6e097c55de03",
+      "code_cells": 6,
+      "error_outputs": 0
+    },
+    {
+      "path": "notebooks/6_eda_notebook.ipynb",
+      "sha256": "ee4919c1cce10263c6a540a26b0c9f172b8196e93955e9c8dc679987dcb82d81",
+      "code_cells": 52,
+      "error_outputs": 0
+    },
+    {
+      "path": "notebooks/7_train_t15.ipynb",
+      "sha256": "ff1f2546f760bd43fe008bc01390461fa7a7367df0b7f746b4d37475258f6b90",
+      "code_cells": 37,
+      "error_outputs": 0
+    }
+  ],
+  "pipeline_notebook_csv_sha256_equal": true,
+  "causal_dataset_files": {
+    "0_cleaning/aruba_readings_cleaned.csv": "985f9bb00cb3aef507fdd2539193d40357dc9f2ff33906b5a857e53465e05cab",
+    "1_station_filtering/aruba_stations_ordered_by_distance_m.json": "9e59f58d1314bbb3594aa15f1ea08670b8a4f6a40586e17cb7d66eaae6fcbfb3",
+    "2_data_validation/aruba_reading_filtered_by_station_distance.csv": "8effcd98011cc12bbdb88e7e6be9a8189e76fc5c5c68a5ae6a19eb825b99a59a",
+    "3_security_thresholds/aruba_readings_with_security_thresholds.csv": "fa26ff9610977898b6e66ca39abb7d192a09b497b48ed53ee86db6c55a1f9b72",
+    "4_eolic_lag_features/aruba_readings_with_eolic_lags.csv": "1b0cf47b86552175c193a1f45fcc060e405cb7ae7e144ecbd4a2040b5dad5e13",
+    "5_island_consumption/aruba_readings_with_consumption.csv": "a3fb63c7de603a8f8f3c55bb735be2b90a9997fbd9780911e7f6946a2ea5ddee",
+    "5_island_consumption/aruba_readings_with_consumption.metadata.json": "7a6849b2fca2f267eef628b0eb9fe1d4fa547b363ac674b8468b2d6bc9c7b4e7"
+  },
+  "validation": {
+    "wind": {
+      "model_path": "models/t15_wind.pkl",
+      "model_sha256": "94e4805d7aab4cc3066b3fc31ebd9f1b2cd7774d552d686973df717fad76f7af",
+      "selection": {
+        "candidate": "gradient_boosting__sin_meteorologia",
+        "algorithm": "gradient_boosting",
+        "variant": "sin_meteorologia",
+        "features": [
+          "now",
+          "lag_5min",
+          "lag_10min",
+          "lag_15min",
+          "lag_30min",
+          "lag_1h",
+          "lag_2h",
+          "diff_15min",
+          "diff_1h",
+          "mean_30min",
+          "std_30min",
+          "mean_1h",
+          "std_1h",
+          "mean_3h",
+          "std_3h",
+          "same_time_yesterday",
+          "hour_sin",
+          "hour_cos",
+          "day_of_week",
+          "day_off",
+          "wind_kmh_station_0",
+          "wind_kmh_station_1",
+          "wind_kmh_station_2",
+          "wind_kmh_station_0_diff_15min",
+          "wind_kmh_station_1_diff_15min",
+          "wind_kmh_station_2_diff_15min"
+        ],
+        "inputs": [
+          "now",
+          "lag_5min",
+          "lag_10min",
+          "lag_15min",
+          "lag_30min",
+          "lag_1h",
+          "lag_2h",
+          "diff_15min",
+          "diff_1h",
+          "mean_30min",
+          "std_30min",
+          "mean_1h",
+          "std_1h",
+          "mean_3h",
+          "std_3h",
+          "same_time_yesterday",
+          "hour_sin",
+          "hour_cos",
+          "day_of_week",
+          "day_off",
+          "wind_kmh_station_0",
+          "wind_kmh_station_1",
+          "wind_kmh_station_2",
+          "wind_kmh_station_0_diff_15min",
+          "wind_kmh_station_1_diff_15min",
+          "wind_kmh_station_2_diff_15min"
+        ],
+        "mae_kw_mean": 65.3845944297098,
+        "tolerance": 0.01,
+        "rule": "MAE <= mejor*(1+tolerancia); complejidad, entradas, MAE, dispersión",
+        "selection_data": "development_only"
+      },
+      "n_dev": 84512,
+      "n_test": 21129,
+      "train_period": [
+        "2025-09-01 00:20:00+00:00",
+        "2026-07-06 12:40:00+00:00"
+      ],
+      "test_period": [
+        "2026-07-06 13:00:00+00:00",
+        "2026-09-17 21:40:00+00:00"
+      ],
+      "test": {
+        "seleccionado": {
+          "mae_kw": 63.7832,
+          "rmse_kw": 97.8759,
+          "r2": 0.996,
+          "sesgo_kw": -0.4937,
+          "mae_kmh": 0.1052
+        },
+        "gradient_boosting": {
+          "mae_kw": 64.8222,
+          "rmse_kw": 101.6657,
+          "r2": 0.9956,
+          "sesgo_kw": 0.3112,
+          "mae_kmh": 0.1064
+        },
+        "ridge": {
+          "mae_kw": 75.2101,
+          "rmse_kw": 146.0562,
+          "r2": 0.991,
+          "sesgo_kw": 7.8074,
+          "mae_kmh": 0.1243
+        },
+        "persistencia": {
+          "mae_kw": 106.4036,
+          "rmse_kw": 181.6119,
+          "r2": 0.9861,
+          "sesgo_kw": 0.1904,
+          "mae_kmh": 0.175
+        },
+        "media_por_hora": {
+          "mae_kw": 423.9647,
+          "rmse_kw": 792.8103,
+          "r2": 0.735,
+          "sesgo_kw": -1.6793,
+          "mae_kmh": 0.705
+        },
+        "naive_estacional": {
+          "mae_kw": 600.0422,
+          "rmse_kw": 1095.6794,
+          "r2": 0.4939,
+          "sesgo_kw": 4.3779,
+          "mae_kmh": 0.9744
+        },
+        "media_train": {
+          "mae_kw": 1244.0974,
+          "rmse_kw": 1543.4758,
+          "r2": -0.0044,
+          "sesgo_kw": -101.9814,
+          "mae_kmh": 2.0813
+        }
+      },
+      "inference": {
+        "timestamp": "2026-09-17T21:55:00+00:00",
+        "target_time": "2026-09-17T22:10:00+00:00",
+        "problem": "wind",
+        "prediction_kw": 4074.5642847801637,
+        "wind_kmh": 22.28345938192189,
+        "alert": "MODERATE"
+      },
+      "reload_equal": true,
+      "api_cli_equal": true,
+      "selection_reproduced_from_development": true,
+      "created_utc": "2026-12-02T14:37:22+00:00",
+      "versions": {
+        "python": "3.14.8",
+        "sklearn": "1.9.1",
+        "pandas": "3.1.1",
+        "numpy": "2.5.4",
+        "joblib": "1.6.0"
+      }
+    },
+    "demand": {
+      "model_path": "models/t15_demand.pkl",
+      "model_sha256": "fd3aa030291b96428e65897b8bc71a23db0f8636af0e6e340eae8fb36566ae19",
+      "selection": {
+        "candidate": "gradient_boosting__sin_historia_senal",
+        "algorithm": "gradient_boosting",
+        "variant": "sin_historia_senal",
+        "features": [
+          "temperature_c",
+          "humidity_pct",
+          "pressure_hpa",
+          "precipitation_mm",
+          "wind_dir_sin",
+          "wind_dir_cos",
+          "temperature_ewm_2h",
+          "temperature_diff_1h",
+          "hour_sin",
+          "hour_cos",
+          "day_of_week",
+          "day_off",
+          "park_wind_kmh"
+        ],
+        "inputs": [
+          "temperature_c",
+          "humidity_pct",
+          "pressure_hpa",
+          "precipitation_mm",
+          "wind_dir_sin",
+          "wind_dir_cos",
+          "temperature_ewm_2h",
+          "temperature_diff_1h",
+          "hour_sin",
+          "hour_cos",
+          "day_of_week",
+          "day_off",
+          "park_wind_kmh",
+          "now"
+        ],
+        "mae_kw_mean": 465.67449437868675,
+        "tolerance": 0.01,
+        "rule": "MAE <= mejor*(1+tolerancia); complejidad, entradas, MAE, dispersión",
+        "selection_data": "development_only"
+      },
+      "n_dev": 84512,
+      "n_test": 21129,
+      "train_period": [
+        "2025-09-01 00:20:00+00:00",
+        "2026-07-06 12:40:00+00:00"
+      ],
+      "test_period": [
+        "2026-07-06 13:00:00+00:00",
+        "2026-09-17 21:40:00+00:00"
+      ],
+      "test": {
+        "seleccionado": {
+          "mae_kw": 524.0714,
+          "rmse_kw": 661.6571,
+          "r2": 0.9978,
+          "sesgo_kw": 0.5774,
+          "mape_pct": 0.4266
+        },
+        "gradient_boosting": {
+          "mae_kw": 525.7764,
+          "rmse_kw": 663.0292,
+          "r2": 0.9978,
+          "sesgo_kw": -18.7552,
+          "mape_pct": 0.4282
+        },
+        "ridge": {
+          "mae_kw": 610.8844,
+          "rmse_kw": 774.6789,
+          "r2": 0.997,
+          "sesgo_kw": -13.4255,
+          "mape_pct": 0.4958
+        },
+        "persistencia": {
+          "mae_kw": 1083.6126,
+          "rmse_kw": 1338.3296,
+          "r2": 0.9911,
+          "sesgo_kw": -1.5081,
+          "mape_pct": 0.8847
+        },
+        "naive_estacional": {
+          "mae_kw": 4007.7764,
+          "rmse_kw": 5161.0179,
+          "r2": 0.8672,
+          "sesgo_kw": -65.9199,
+          "mape_pct": 3.2594
+        },
+        "media_por_hora": {
+          "mae_kw": 13143.5109,
+          "rmse_kw": 13963.723,
+          "r2": 0.0277,
+          "sesgo_kw": -13142.707,
+          "mape_pct": 10.5688
+        },
+        "media_train": {
+          "mae_kw": 16088.3392,
+          "rmse_kw": 19349.5351,
+          "r2": -0.8671,
+          "sesgo_kw": -13186.1039,
+          "mape_pct": 12.368
+        }
+      },
+      "inference": {
+        "timestamp": "2026-09-17T21:55:00+00:00",
+        "target_time": "2026-09-17T22:10:00+00:00",
+        "problem": "demand",
+        "prediction_kw": 142177.3761784994
+      },
+      "reload_equal": true,
+      "api_cli_equal": true,
+      "selection_reproduced_from_development": true,
+      "created_utc": "2026-12-02T14:45:06+00:00",
+      "versions": {
+        "python": "3.14.8",
+        "sklearn": "1.9.1",
+        "pandas": "3.1.1",
+        "numpy": "2.5.4",
+        "joblib": "1.6.0"
+      }
+    }
+  },
+  "consumption_provenance": {
+    "method": "causal_v2",
+    "csv_sha256": "a3fb63c7de603a8f8f3c55bb735be2b90a9997fbd9780911e7f6946a2ea5ddee",
+    "seed": 42,
+    "measured": false,
+    "monthly_normalization": false,
+    "whole_series_peak_calibration": false,
+    "evaluation": "simulación; requiere nueva evaluación independiente"
+  },
+  "finished_utc": "2026-12-02T14:45:25.301406+00:00",
+  "eda_inline_rendering_validation": {
+    "status": "passed",
+    "image_png_outputs": 12,
+    "notebook_sha256": "c91595a47612d52726e3000d385efd8b537eac52f35c9b5ef0ba21c3d809e7bc",
+    "scope": "Captura inline de gráficas; sin cambios de cálculo ni entrenamiento.",
+    "evidence": "eda_inline/validation.json"
+  },
+  "documentation_and_notebooks_finalized_utc": "2026-12-02T14:52:03.035555+00:00",
+  "final_notebooks": {
+    "notebooks/0_data_cleaning.ipynb": {
+      "sha256": "ccfad0fb39ba90550191b3de0fbade55e7b371ffc2c4fc6b08bbf5619b1e0ccf",
+      "image_png_outputs": 0
+    },
+    "notebooks/1_filter_stations.ipynb": {
+      "sha256": "2e1e9c3076afc96681fc9bb3f781575a96c1279e1ee1b6fef23fed3c49d6fbfc",
+      "image_png_outputs": 0
+    },
+    "notebooks/2_data_validation.ipynb": {
+      "sha256": "b2eadfed246997b15e935562fa35548490a7929311c1f780eb9a92b2091671e5",
+      "image_png_outputs": 0
+    },
+    "notebooks/3_calculate_security_umbrals.ipynb": {
+      "sha256": "a0c0d5436598045ee81f4f6afe0a0d901925ac5299ac676293f151784919420d",
+      "image_png_outputs": 0
+    },
+    "notebooks/4_eolic_generation_lag_features.ipynb": {
+      "sha256": "9d679a69fe4e227105688d3364ad74768298acee2b8a265181bfdd36ce44f190",
+      "image_png_outputs": 0
+    },
+    "notebooks/5_island_consumption.ipynb": {
+      "sha256": "5a9254601220121bc3d7c3b8b3c084f28e8f799c7812084637f1ae7f1ae908f1",
+      "image_png_outputs": 0
+    },
+    "notebooks/6_eda_notebook.ipynb": {
+      "sha256": "2ea1527fb3518673ff47e2c3eb9345887d29ef484fb1c43d8401e38b7af2bf20",
+      "image_png_outputs": 12
+    },
+    "notebooks/7_train_t15.ipynb": {
+      "sha256": "3c4c42826f989c24b35a837aee25e05e4c7e4b11c049450b0f340c16f1f1b673",
+      "image_png_outputs": 20
+    }
+  },
+  "final_documentation": {
+    "README.md": "473457f11d629bc3d3e18e2fc1bef3b542974b66e04d47eb899244392b42f56d",
+    "docs/umbrales-seguridad-aruba.md": "5ebc9eab96e611d89e65374e1e4c5b176b4f78852b413c4216a203d74ff6cc9e",
+    "docs/METODOLOGIA.md": "336594f4692bfb64e731291a59140bda2f01d9f390a57025618e483ff56332b6",
+    "docs/MODELO_GRADIENT_BOOSTING.md": "a10f03c68902edc13347512e5e63fee7986f118cdfb8dcf752275d8618644b84",
+    "docs/RESULTADOS_T9_T10.md": "a759876d85b88a4c8e87dbf58305f85c159ff831ab234f6db2a1b22abde4eaff"
+  },
+  "historical_diagnostics": {
+    "regenerated": false,
+    "files": {
+      "reports/t15/wind_spike_por_minuto.csv": "d3b7c0950240a373ae1c06f82e0b025a01e7cd9996746cd80a8411e7090c9db4",
+      "reports/t15/wind_spike_franjas_18h.csv": "2eca0a2a0c601283df3182bc949d06ca8f26d130bab910c0016f0e65ea6e11e5",
+      "reports/t15/wind_spike_reloj_anual.csv": "0dcb775eba8483c963eaf3210e627e475740638e75e6cb98bb482d37c943db0e",
+      "reports/t15/wind_spike_episodio_crudo.csv": "009ea1ed77bb5fc6ce103cae0599da46c8c082c06a647d22aec2c8be3d6d8c46",
+      "reports/t15/wind_spike_resumen.json": "2411ded7ab498e0488a86113b3ce1429e824aa582ad60fb27e9b36fb1d8dd074"
+    },
+    "note": "Auditoría del benchmark previo; no confundir con los modelos recién exportados."
+  },
+  "closure_scope": "Prototipo experimental ejecutado; reevaluación histórica no independiente; sin integración de producción."
+}
