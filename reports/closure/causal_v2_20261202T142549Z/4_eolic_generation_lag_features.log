@@ -1,0 +1,55 @@
+4_eolic_generation_lag_features.ipynb: celda 2/17
+4_eolic_generation_lag_features.ipynb: celda 4/17
+4_eolic_generation_lag_features.ipynb: celda 6/17
+4_eolic_generation_lag_features.ipynb: celda 8/17
+Lecturas con un hueco previo: 9
+4_eolic_generation_lag_features.ipynb: celda 10/17
+4_eolic_generation_lag_features.ipynb: celda 12/17
+4_eolic_generation_lag_features.ipynb: celda 14/17
+Filas originales: 317,016
+Filas con todos los lags: 316,968
+4_eolic_generation_lag_features.ipynb: celda 16/17
+Tabla para el modelo exportada en: ../data/processed/4_eolic_lag_features/aruba_readings_with_eolic_lags.csv
+Tabla para el modelo exportada en: ../data/processed/4_eolic_lag_features/aruba_readings_with_eolic_lags.json
+4_eolic_generation_lag_features.ipynb: celda 17/17
+<class 'pandas.DataFrame'>
+Index: 316968 entries, 14 to 317015
+Data columns (total 34 columns):
+ #   Column                             Non-Null Count   Dtype              
+---  ------                             --------------   -----              
+ 0   id                                 316968 non-null  str                
+ 1   station_id                         316968 non-null  str                
+ 2   timestamp                          316968 non-null  datetime64[us, UTC]
+ 3   temperature_c                      316968 non-null  float64            
+ 4   humidity_pct                       316968 non-null  float64            
+ 5   wind_speed_kmh                     316968 non-null  float64            
+ 6   wind_direction_deg                 316968 non-null  float64            
+ 7   pressure_hpa                       316968 non-null  float64            
+ 8   precipitation_mm                   316968 non-null  float64            
+ 9   visibility_km                      316968 non-null  float64            
+ 10  uv_index                           316968 non-null  float64            
+ 11  anomalous_jump_temperature_c       316968 non-null  bool               
+ 12  anomalous_jump_humidity_pct        316968 non-null  bool               
+ 13  anomalous_jump_wind_speed_kmh      316968 non-null  bool               
+ 14  anomalous_jump_wind_direction_deg  316968 non-null  bool               
+ 15  anomalous_jump_pressure_hpa        316968 non-null  bool               
+ 16  anomalous_jump_precipitation_mm    316968 non-null  bool               
+ 17  anomalous_jump_visibility_km       316968 non-null  bool               
+ 18  anomalous_jump_uv_index            316968 non-null  bool               
+ 19  suspicious_zero_temperature_c      316968 non-null  bool               
+ 20  suspicious_zero_humidity_pct       316968 non-null  bool               
+ 21  suspicious_zero_pressure_hpa       316968 non-null  bool               
+ 22  suspicious_zero_visibility_km      316968 non-null  bool               
+ 23  has_anomaly_flag                   316968 non-null  bool               
+ 24  was_imputed                        316968 non-null  bool               
+ 25  interval_since_previous            316968 non-null  str                
+ 26  gap_after_previous                 316968 non-null  bool               
+ 27  irregular_interval                 316968 non-null  bool               
+ 28  wind_alert                         316968 non-null  str                
+ 29  generacion_eolica_kw               316968 non-null  float64            
+ 30  generacion_eolica_kw_lag_1         316968 non-null  float64            
+ 31  generacion_eolica_kw_lag_2         316968 non-null  float64            
+ 32  generacion_eolica_kw_lag_3         316968 non-null  float64            
+ 33  generacion_eolica_kw_lag_4         316968 non-null  float64            
+dtypes: bool(16), datetime64[us, UTC](1), float64(13), str(4)
+memory usage: 86.2 MB

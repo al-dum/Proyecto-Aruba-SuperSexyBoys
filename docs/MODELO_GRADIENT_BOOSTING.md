@@ -1,13 +1,14 @@
 # Modelo actual de pronóstico eólico: Gradient Boosting
 
-> **Actualización del protocolo:** Gradient Boosting es ahora un candidato y un
-> benchmark, no el algoritmo final impuesto. El notebook 7 elige algoritmo y entradas
-> con desarrollo y exporta `models/t15_<problema>.pkl`. Las cifras y paquetes GB
-> descritos aquí son históricos, anteriores a la corrección causal; no se han
-> recalculado. La prueba histórica ya consultada no vuelve a ser independiente.
+> **Cierre del 2-dic-2026:** se ha ejecutado el protocolo causal completo.
+> Gradient Boosting no se impone: el notebook 7 elige algoritmo y entradas con
+> desarrollo. En viento se seleccionó GB `sin_meteorologia` y se exportó
+> `models/t15_wind.pkl`; el GB completo queda como benchmark. La evaluación
+> reutiliza fechas conocidas y se etiqueta como reevaluación histórica.
 
-Revisión documental: **2 de diciembre de 2026**. Describe la implementación del
-notebook 7 y los artefactos locales del 30 de noviembre, sin reentrenarlos.
+Revisión documental: **2 de diciembre de 2026**. Describe la implementación y la
+ejecución `causal_v2_20261202T142549Z`. El benchmark previo se conservó antes de
+regenerar datos e informes.
 El detalle numérico completo está en [RESULTADOS_T9_T10.md](RESULTADOS_T9_T10.md);
 el recorrido de datos, en [METODOLOGIA.md](METODOLOGIA.md).
 
@@ -62,9 +63,11 @@ toda la capacidad a reproducir el nivel actual y permite que la predicción fina
 salga del rango de niveles de entrenamiento a través del ancla `now`. No demuestra
 que el modelo pueda extrapolar correctamente cualquier cambio futuro.
 
-Las 34 entradas eólicas incluyen historia de la señal, diferencias, ventanas
-móviles, meteorología ponderada, calendario objetivo y viento de las estaciones.
-El calendario futuro es conocido; la meteorología futura no se utiliza.
+El catálogo eólico completo contiene 34 entradas: historia, diferencias, ventanas,
+meteorología ponderada, calendario objetivo y viento de estaciones. El modelo
+seleccionado conserva **26**: elimina el grupo meteorología, pero mantiene viento
+de estaciones, historia eólica y calendario. El calendario futuro es conocido;
+la meteorología futura no se utiliza.
 
 ## 4. Controles temporales y sus límites
 
@@ -85,8 +88,8 @@ No significan ausencia total de fuga o de problemas de representatividad:
 
 - El paso 0 actual arrastra solo una medida original válida anterior, a cinco minutos;
   no encadena imputaciones y trata circularmente los saltos de dirección.
-- El consumo `causal_v2` ya no normaliza meses ni máximos realizados. Los CSV antiguos
-  deben regenerarse y su procedencia se comprueba por manifiesto y SHA-256.
+- El consumo `causal_v2` ya no normaliza meses ni máximos realizados. Sus CSV ya
+  se regeneraron; se comprueba procedencia por manifiesto y SHA-256.
 - El origen de la discontinuidad horaria del viento sigue sin aclararse.
 
 ## 5. Ajuste y resultados disponibles
@@ -107,19 +110,21 @@ ser optimista. La dispersión entre folds no es un intervalo de confianza.
 |---|---:|---:|---:|---:|
 | Persistencia | 102,1 ± 4,1 | 106,4 | 181,6 | 0,986 |
 | Ridge ajustado | 74,3 ± 2,9 | 75,2 | 146,1 | 0,991 |
-| Gradient Boosting | 65,6 ± 3,6 | 64,8 | 101,7 | 0,996 |
+| Gradient Boosting completo | 65,6 ± 3,6 | 64,8 | 101,7 | 0,996 |
+| **Seleccionado: GB sin meteorología** | **65,4 ± 3,8** | **63,8** | **97,9** | **0,996** |
 
-Fuente: `reports/t15/wind_cv_comparacion.csv` y `wind_test_metricas.csv`.
+Fuente: `reports/t15/wind_cv_comparacion.csv`, `wind_seleccion.csv` y `wind_test_metricas.csv`.
 La prueba tiene 21.129 ejemplos emitidos entre el 6 de julio y el 17 de septiembre
-de 2026. La mejora de MAE frente a persistencia es aproximadamente del **39 %**;
+de 2026. La mejora de MAE del seleccionado frente a persistencia es aproximadamente del **40,06 %**;
 no representa porcentaje de aciertos.
 
-En las alertas de prueba, Gradient Boosting registra **136 falsas alarmas críticas
-y 114 críticas no avisadas**; Ridge, **243 y 131**. Son resultados de clasificación
+En las alertas de prueba, el seleccionado registra **139 falsas alarmas críticas
+y 111 críticas no avisadas**; el GB completo, **136 y 114**; Ridge, **243 y 131**.
+El seleccionado no domina todas las métricas. Son resultados de clasificación
 derivada sobre viento estimado, no una certificación de seguridad.
 
 Los MAE horarios de Ridge y persistencia a las 18:00 son **212,3 y 225,6 kW**.
-La [auditoría posterior](DIAGNOSTICO_PICO_EOLICO_18H.md) encontró una transición
+La [auditoría del benchmark histórico](../src/energy_dispatch/evaluation/wind_diagnostics.py) encontró una transición
 ya presente en el JSON original. Gradient Boosting puede anticipar parte del patrón;
 su ventaja no debe presentarse como prueba equivalente sobre meteorología real.
 
@@ -127,6 +132,11 @@ La ablación mide grupos con parámetros fijos; sus candidatos sin ruido partici
 en la elección final. Dentro del 1 % del menor MAE CV se prefiere sencillez y menos
 entradas; después MAE y dispersión. Incluso `sin_historia_senal` mantiene `now` como
 ancla y lo incluye en el esquema exportado. No es un contraste de significación.
+
+El mínimo CV eólico fue `sin_estaciones`, 65,31 kW y 28 entradas. El elegido
+`sin_meteorologia` obtuvo 65,38 kW y 26 entradas: queda dentro de la tolerancia y
+es más pequeño. La selección se reprodujo desde los informes de desarrollo;
+no se sustituyó el ganador al ver la prueba.
 
 ## 6. Uso y trabajo pendiente
 

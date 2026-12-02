@@ -13,11 +13,19 @@ La generación no es producción medida y el consumo no es demanda medida.
 Además, se ha identificado una discontinuidad horaria en la fuente meteorológica.
 Las métricas disponibles deben leerse con estas limitaciones.
 
-**Corrección metodológica (2-dic-2026):** el código nuevo usa consumo causal
-`causal_v2`, imputación solo con pasado y selección de algoritmo/entradas solo en
-desarrollo. **Los CSV, modelos e informes existentes no se han regenerado.**
-Sus cifras son históricas, no resultados del protocolo corregido. El EDA y el
-entrenamiento de demanda exigen un manifiesto del nuevo consumo con su SHA-256.
+**Cierre experimental (2-dic-2026):** datos `causal_v2` regenerados, ocho notebooks
+ejecutados, selección cerrada en desarrollo, modelos recargados e inferencia
+API/CLI comprobada. **73 tests pasan.** Los pasos 0–5 exportan los mismos CSV que
+el pipeline; el EDA conserva 12 figuras. La demanda exige manifiesto y SHA-256.
+
+| Seleccionado en desarrollo | Entradas | MAE del tramo histórico de prueba |
+|---|---:|---:|
+| Viento: GB sin el grupo meteorología | 26 | 63,78 kW de generación |
+| Demanda: GB sin historia del estimador, conservando `now` como ancla | 14 | 524,07 kW de consumo simulado |
+
+Es una **reevaluación histórica**, no una prueba independiente ni validación con
+mediciones eléctricas. El benchmark del 30-nov se conservó antes de sobrescribir
+derivados. Evidencias y límites: [resultados del cierre](docs/RESULTADOS_T9_T10.md).
 
 ## Estructura
 
@@ -165,14 +173,22 @@ Las métricas de demanda no demuestran precisión frente a demanda real.
 - [Resultados T9/T10](docs/RESULTADOS_T9_T10.md): cifras de los informes disponibles.
 - [Modelo Gradient Boosting](docs/MODELO_GRADIENT_BOOSTING.md): decisiones del modelo,
   alternativas realmente comparadas y límites.
-- [Diagnóstico del pico eólico de las 18:00](docs/DIAGNOSTICO_PICO_EOLICO_18H.md):
-  evidencia en la fuente y reproducción sin reentrenar.
+- [Código del diagnóstico del pico eólico de las 18:00](src/energy_dispatch/evaluation/wind_diagnostics.py):
+  evidencia histórica en la fuente y reproducción sin `fit`, con artefactos compatibles.
 - [Umbrales](docs/umbrales-seguridad-aruba.md): convención implementada y contexto
   técnico; las referencias heredadas sin bibliografía no se consideran verificadas.
 
-Los paquetes consultados se crearon el **30 de noviembre de 2026**. Las salidas
-guardadas de los notebooks pueden corresponder a ejecuciones anteriores; para
-las cifras documentadas se consultan los CSV/JSON y metadatos de los modelos.
+Los paquetes seleccionados se crearon el **2 de diciembre de 2026**. Los notebooks
+0–7 conservan las salidas de esta ejecución; el EDA se repitió con captura inline
+para incrustar las figuras. Registro:
+`reports/closure/causal_v2_20261202T142549Z/manifest.json`.
+
+La copia anterior está en
+`data/interim/experiment_closure/causal_v2_20261202T142549Z/baseline/`.
+La entrega local es `models/delivery/causal_v2_20261202T142549Z.tar.gz`, con
+modelos, inferencia, dependencias fijadas, informes y un ejemplo. Se verifica tras
+extraerla; su SHA-256 y prueba CLI quedan en `delivery_validation.json` del registro.
+Datos, binarios y entrega no se versionan: hay que conservarlos o entregarlos aparte.
 
 El notebook 7 registra candidatos y tiempos CV en `<problema>_seleccion.csv`.
 Entre candidatos a un 1 % del mejor MAE de desarrollo prefiere sencillez

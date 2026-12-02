@@ -1,17 +1,22 @@
 # Metodología y estado actual del proyecto
 
-Revisión documental: **2 de diciembre de 2026**. Describe los notebooks 0–7, el
-código y los artefactos disponibles, no un sistema ya desplegado. Esta revisión
-no reentrena ni reemplaza resultados. Los modelos locales consultados
-se crearon el **30 de noviembre de 2026**; el diagnóstico del pico eólico es posterior.
+**Cierre experimental, 2 de diciembre de 2026.** Ejecución identificada como
+`causal_v2_20261202T142549Z`: datos regenerados, ocho notebooks ejecutados,
+modelos seleccionados en desarrollo, exportación/recarga e inferencia API/CLI
+verificadas. No es un sistema desplegado ni una validación independiente.
 
-**Corrección del código posterior a la revisión:** limpieza causal compartida,
-consumo `causal_v2` sin normalización retrospectiva y elección conjunta de algoritmo
-y entradas en desarrollo. No se han regenerado los datos/modelos/informes existentes.
-Los recuentos y resultados numéricos citados abajo identifican la ejecución histórica,
-no una validación de la implementación corregida. Los notebooks 6–7 rechazan consumo
-sin manifiesto causal válido. Para regenerar solo 0–5:
-`python scripts/run_data_pipeline.py --data-only` (sobrescribe esos derivados).
+Se conservó previamente el benchmark completo del 30-nov en
+`data/interim/experiment_closure/causal_v2_20261202T142549Z/baseline/`.
+Los CSV de los pasos 0–5 y el manifiesto de consumo coinciden por SHA-256 entre
+pipeline y notebooks. **73 tests pasan** antes y después; EDA con 12 figuras.
+Registro: `reports/closure/causal_v2_20261202T142549Z/manifest.json`.
+Los datos originales no se modificaron.
+
+El protocolo ejecutado usa limpieza causal compartida, consumo `causal_v2` sin
+normalización retrospectiva y selección conjunta de algoritmo/entradas en
+desarrollo. Los notebooks 6–7 rechazan consumo sin manifiesto causal válido.
+Las cifras nuevas están en [RESULTADOS_T9_T10.md](RESULTADOS_T9_T10.md);
+las del diagnóstico `wind_spike_*` siguen siendo históricas.
 
 ## 1. Alcance y estado de implementación
 
@@ -174,7 +179,7 @@ Los retardos del paso 4 se invalidan cuando no corresponden al intervalo exacto 
 se eliminan filas sin los cuatro. El notebook 7 **reconstruye sus propias entradas**
 sobre la rejilla regular; no entrena directamente con esas cuatro columnas.
 
-### Recuentos históricos de la ejecución disponible (sin regenerar)
+### Recuentos de la ejecución causal del 2-dic-2026
 
 | Magnitud | Recuento |
 |---|---:|
@@ -243,6 +248,12 @@ Las desviaciones entre folds son descriptivas; **no son intervalos de confianza*
 Un delta mayor que una desviación no prueba significación, y una columna de ruido
 que no empeore un ensayo no demuestra inmunidad al sobreajuste.
 
+En la ejecución cerrada se eligió **GB `sin_meteorologia`, 26 entradas**, para
+viento y **GB `sin_historia_senal`, 14 entradas contando el ancla `now`**, para
+demanda. Sus MAE CV fueron 65,38 y 465,67 kW, respectivamente. La regla priorizó
+menos entradas dentro de la tolerancia; no eligió simplemente la menor media ni
+consultó prueba. Sus MAE del tramo histórico posterior fueron 63,78 y 524,07 kW.
+
 ### 5.3 Prueba, diagnósticos y exportación
 
 Los modelos se reajustan con todo desarrollo y se comparan en la prueba reservada:
@@ -277,14 +288,16 @@ el **67,75 % del error absoluto de persistencia de esa hora**. El modelo puede
 aprender parte de ese patrón horario; no demuestra la misma capacidad ante
 meteorología real. El origen anterior al pipeline sigue sin determinarse.
 
-Véase [DIAGNOSTICO_PICO_EOLICO_18H.md](DIAGNOSTICO_PICO_EOLICO_18H.md): no se han
-eliminado episodios, suavizado la señal ni reajustado modelos para ese diagnóstico.
+Véase el [código de auditoría](../src/energy_dispatch/evaluation/wind_diagnostics.py)
+y los informes históricos `reports/t15/wind_spike_*`: no se eliminaron episodios,
+suavizó la señal ni reajustaron modelos para ese diagnóstico.
 Consultar prueba para investigar no permite después corregir o seleccionar con ella
 y seguir presentándola como un periodo no consultado.
 
 Los artefactos antiguos usaron consumo retrospectivo e interpolación potencial con
-futuro; el código corregido elimina esas dos dependencias, no las convierte en
-resultados ya evaluados. Persisten representación espacial/altura del viento asumida, un único ciclo anual
+futuro; el protocolo causal ya se ha ejecutado y comprobado, conservando aquellos
+artefactos en una copia separada. No convierte las fechas reutilizadas en una
+evaluación independiente. Persisten representación espacial/altura del viento asumida, un único ciclo anual
 y una prueba de unas diez semanas; ausencia de NWP y mediciones eléctricas reales.
 La validación de índices temporales no elimina esas limitaciones de origen.
 
@@ -321,6 +334,13 @@ reescribe el notebook. Una salida antigua guardada no acredita la ejecución del
 código actual. Los modelos/informes derivados deben conservarse juntos para no
 mezclar experimentos; las fechas y versiones de este documento identifican los
 artefactos revisados, no garantizan la reproducibilidad binaria en otros entornos.
+
+La entrega local `models/delivery/causal_v2_20261202T142549Z.tar.gz` incluye los
+paquetes seleccionados y benchmarks de esta ejecución, código de inferencia,
+dependencias fijadas e informes, más un recorte de 48 h. Se prueba la CLI desde
+la carpeta extraída usando su propio código, sin depender de las rutas del
+repositorio original. `delivery_validation.json` registra huellas y resultados.
+Los archivos pesados están ignorados por Git y deben entregarse por separado.
 
 ## 8. Trabajo pendiente
 
