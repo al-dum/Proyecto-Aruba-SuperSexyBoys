@@ -1,22 +1,32 @@
 """Pipeline de datos de Aruba: pasos 0 a 5 (notebooks 0 a 5), EDA (6) y entrenamiento (7)."""
+import argparse
 import json
 import os
 import sys
+
 import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from energy_dispatch.data.consumption import (  # noqa: E402  pylint: disable=wrong-import-position
-    WEATHER_COLUMNS, estimate_island_consumption, project_monthly_consumption,
+from energy_dispatch.data.cleaning import clean_measurements
+from energy_dispatch.data.consumption import (
+    WEATHER_COLUMNS,
+    estimate_island_consumption,
+    project_monthly_consumption,
+    write_consumption_metadata,
 )
-from energy_dispatch.features.build import add_lag_features  # noqa: E402  pylint: disable=wrong-import-position
-from energy_dispatch.features.wind import (  # noqa: E402  pylint: disable=wrong-import-position
-    CUT_OUT_MS, N_TURBINES, TURBINE_RATED_POWER_KW, WIND_CUT_OUT_KMH, park_wind_kmh,
-    wind_kmh_for_power_share, wind_kmh_to_power_kw,
+from energy_dispatch.features.build import add_lag_features
+from energy_dispatch.features.wind import (
+    CUT_OUT_MS,
+    N_TURBINES,
+    TURBINE_RATED_POWER_KW,
+    WIND_CUT_OUT_KMH,
+    park_wind_kmh,
+    wind_kmh_for_power_share,
+    wind_kmh_to_power_kw,
 )
-
 
 RAW_DIR = os.path.join(ROOT, "data/raw")
 PROCESSED_DIR = os.path.join(ROOT, "data/processed")
@@ -118,75 +128,20 @@ def step_0_clean_readings() -> pd.DataFrame:
     print(f"Duplicados exactos eliminados: {duplicates_removed:,}")
     print(f"Filas tras deduplicar: {len(df):,}")
 
-    # Rangos imposibles -> NaN.
-    df = df.sort_values(["station_id", "timestamp"]).reset_index(drop=True)
-    invalid_range = pd.DataFrame(False, index=df.index, columns=NUMERIC_COLUMNS)
-    for column, (lower, upper) in VALID_RANGES.items():
-        invalid_range[column] = ~df[column].between(lower, upper) & df[column].notna()
-        df.loc[invalid_range[column], column] = np.nan
-
-    df["interval_since_previous"] = df.groupby("station_id")["timestamp"].diff()
-    df["gap_after_previous"] = df["interval_since_previous"].gt(EXPECTED_INTERVAL)
-    df["irregular_interval"] = (
-        df["interval_since_previous"].notna()
-        & df["interval_since_previous"].ne(EXPECTED_INTERVAL)
+    clean_df, measurement_report = clean_measurements(
+        df, NUMERIC_COLUMNS, VALID_RANGES, MAX_CHANGE_PER_INTERVAL, EXPECTED_INTERVAL
     )
-
-    # Imputación solo de ausencias aisladas entre dos lecturas válidas a 5 min.
-    imputed_values = 0
-    imputed_cell = pd.DataFrame(False, index=df.index, columns=NUMERIC_COLUMNS)
-    next_timestamp = df.groupby("station_id")["timestamp"].shift(-1)
-    for column in NUMERIC_COLUMNS:
-        previous_value = df.groupby("station_id")[column].shift()
-        next_value = df.groupby("station_id")[column].shift(-1)
-        isolated_missing = (
-            df[column].isna()
-            & previous_value.notna()
-            & next_value.notna()
-            & df["interval_since_previous"].eq(EXPECTED_INTERVAL)
-            & next_timestamp.sub(df["timestamp"]).eq(EXPECTED_INTERVAL)
-        )
-        df.loc[isolated_missing, column] = (
-            previous_value.loc[isolated_missing] + next_value.loc[isolated_missing]
-        ) / 2
-        imputed_cell.loc[isolated_missing, column] = True
-        imputed_values += int(isolated_missing.sum())
-
-    # Anomalías auditables: se marcan, no se eliminan.
-    for column, max_change in MAX_CHANGE_PER_INTERVAL.items():
-        change = df.groupby("station_id")[column].diff().abs()
-        df[f"anomalous_jump_{column}"] = (
-            df["interval_since_previous"].eq(EXPECTED_INTERVAL) & change.gt(max_change)
-        )
-    for column in ["temperature_c", "humidity_pct", "pressure_hpa", "visibility_km"]:
-        df[f"suspicious_zero_{column}"] = df[column].eq(0)
-
-    anomaly_columns = [c for c in df if c.startswith(("anomalous_jump_", "suspicious_zero_"))]
-    df["has_anomaly_flag"] = df[anomaly_columns].any(axis=1)
-    df["was_imputed"] = imputed_cell.any(axis=1)
-    unresolved_missing = df[NUMERIC_COLUMNS].isna().any(axis=1)
-    rows_removed_incomplete = int(unresolved_missing.sum())
-    clean_df = df.loc[~unresolved_missing].copy()
-
-    print(f"Mediciones fuera de rango: {int(invalid_range.to_numpy().sum()):,}")
-    print(f"Valores imputados: {imputed_values:,}")
-    print(f"Filas eliminadas por valores incompletos: {rows_removed_incomplete:,}")
-    print(f'Filas con una anomalía marcada: {clean_df["has_anomaly_flag"].sum():,}')
 
     os.makedirs(CLEANING_DIR, exist_ok=True)
     clean_df.to_csv(CLEAN_CSV_PATH, index=False)
     clean_df.to_json(CLEAN_JSON_PATH, orient="records", date_format="iso")
 
     report = {
-        "input_rows": int(len(raw_df)),
+        "input_rows": len(raw_df),
         "rows_without_valid_key": int(len(raw_df) - len(df) - duplicates_removed),
         "exact_duplicates_removed": duplicates_removed,
-        "invalid_measurements": int(invalid_range.to_numpy().sum()),
-        "isolated_values_imputed": imputed_values,
-        "rows_removed_with_unresolved_missing_values": rows_removed_incomplete,
-        "network_gaps_detected": int(df["gap_after_previous"].sum()),
-        "rows_with_anomaly_flag": int(clean_df["has_anomaly_flag"].sum()),
-        "output_rows": int(len(clean_df)),
+        **measurement_report,
+        "output_rows": len(clean_df),
     }
     with open(CLEAN_REPORT_PATH, "w", encoding="utf-8") as report_file:
         json.dump(report, report_file, indent=2)
@@ -357,6 +312,7 @@ def step_5_island_consumption() -> pd.DataFrame:
     df.to_csv(CONSUMPTION_CSV_PATH, index=False)
     df.to_json(CONSUMPTION_JSON_PATH, orient="records", indent=2,
                force_ascii=False, date_format="iso")
+    write_consumption_metadata(CONSUMPTION_CSV_PATH)
     return df
 
 
@@ -374,14 +330,19 @@ def run_notebooks(names: list[str]) -> None:
         print(f"{name}: ejecutado")
 
 
-def main() -> None:
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-only", action="store_true",
+                        help="Regenera 0–5 sin ejecutar EDA ni reentrenar modelos.")
+    args = parser.parse_args(argv)
     step_0_clean_readings()
     step_1_filter_stations()
     step_2_filter_readings()
     step_3_security_thresholds()
     step_4_eolic_lag_features()
     step_5_island_consumption()
-    run_notebooks(NOTEBOOKS)
+    if not args.data_only:
+        run_notebooks(NOTEBOOKS)
     print(f"\nPipeline completado. Tabla para el modelo: {CONSUMPTION_CSV_PATH}")
 
 

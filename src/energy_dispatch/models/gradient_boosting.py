@@ -1,4 +1,4 @@
-"""Gradient Boosting a t+15 min: el modelo principal (T9/T10).
+"""Gradient Boosting a t+15 min: candidato y benchmark (T9/T10).
 
 Es `HistGradientBoostingRegressor` de scikit-learn (el algoritmo), envuelto en
 `DeltaRegressor`, que aprende el CAMBIO a 15 min y no el nivel absoluto.

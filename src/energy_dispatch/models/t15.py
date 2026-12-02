@@ -2,7 +2,7 @@
 
 Dónde está cada modelo:
 - `baselines.py`: persistencia, naive estacional, media de train y media por hora.
-- `gradient_boosting.py`: el modelo principal (Gradient Boosting, con `DeltaRegressor`).
+- `gradient_boosting.py`: candidato Gradient Boosting, con `DeltaRegressor`.
 - este archivo: `build_models` (qué modelos se comparan), métricas, validación temporal y
   alertas.
 
@@ -10,9 +10,11 @@ Todos siguen la interfaz de scikit-learn y reciben la tabla completa de
 `energy_dispatch.features.t15.build_dataset`; cada modelo elige sus columnas. Así se
 comparan con las mismas particiones y las mismas métricas (EntrenamientoML.pdf, §12.5).
 
-Orden (docs/METODOLOGIA.md §8): baselines -> Ridge -> Gradient Boosting. Si el modelo de
-ML no gana a la persistencia, algo va mal.
+Orden (docs/METODOLOGIA.md §5): baselines -> Ridge -> Gradient Boosting. Si un modelo
+complejo no mejora la referencia, no se presupone que deba ser el elegido.
 """
+from time import perf_counter
+
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
@@ -100,10 +102,14 @@ def regression_metrics(y_true, y_pred, problem: str) -> dict:
     Para el viento se añade además el MAE en km/h (lo que predice el modelo).
     """
     yt, yp = to_output(y_true, problem), to_output(y_pred, problem)
+    if len(yt) == 0:
+        names = ["mae_kw", "rmse_kw", "r2", "sesgo_kw",
+                 "mae_kmh" if problem == "wind" else "mape_pct"]
+        return dict.fromkeys(names, np.nan)
     out = {
         "mae_kw": mae(yt, yp),
         "rmse_kw": rmse(yt, yp),
-        "r2": r2_score(yt, yp),
+        "r2": r2_score(yt, yp) if len(yt) >= 2 else np.nan,
         "sesgo_kw": bias(yt, yp),
     }
     if problem == "wind":
@@ -127,11 +133,17 @@ def temporal_cv(models: dict, dev: pd.DataFrame, problem: str, n_splits: int = 5
     for fold, (tr, va) in enumerate(splitter.split(dev)):
         train, valid = dev.iloc[tr], dev.iloc[va]
         for name, model in models.items():
+            start = perf_counter()
             fitted = clone(model).fit(train, train[TARGET])
-            metrics = regression_metrics(valid[TARGET], fitted.predict(valid), problem)
+            fit_seconds = perf_counter() - start
+            start = perf_counter()
+            prediction = fitted.predict(valid)
+            predict_seconds = perf_counter() - start
+            metrics = regression_metrics(valid[TARGET], prediction, problem)
             rows.append({"modelo": name, "fold": fold, "n_train": len(train),
-                         "n_valid": len(valid), "valid_desde": valid.index[0],
-                         "valid_hasta": valid.index[-1], **metrics})
+                          "n_valid": len(valid), "valid_desde": valid.index[0],
+                          "valid_hasta": valid.index[-1], "fit_seconds": fit_seconds,
+                          "predict_seconds": predict_seconds, **metrics})
     return pd.DataFrame(rows)
 
 
@@ -182,7 +194,7 @@ def feature_ablation(dev: pd.DataFrame, problem: str, groups: dict[str, list[str
 
 def summarize_cv(cv: pd.DataFrame, primary: str = "mae_kw") -> pd.DataFrame:
     """Media ± desviación de cada métrica por modelo, ordenado por la métrica principal."""
-    metrics = [c for c in cv.columns if c.endswith(("_kw", "_kmh", "_pct")) or c == "r2"]
+    metrics = [c for c in cv.columns if c.endswith(("_kw", "_kmh", "_pct", "_seconds")) or c == "r2"]
     summary = cv.groupby("modelo")[metrics].agg(["mean", "std"])
     summary.columns = [f"{m}_{s}" for m, s in summary.columns]
     return summary.sort_values(f"{primary}_mean")

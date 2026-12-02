@@ -29,7 +29,14 @@ import numpy as np
 import pandas as pd
 
 from energy_dispatch.features.t15 import (
-    ANCHOR, HORIZON, METEO, SIGNALS, STEPS_PER_DAY, FREQ, build_dataset, instant_table,
+    ANCHOR,
+    FREQ,
+    HORIZON,
+    METEO,
+    SIGNALS,
+    STEPS_PER_DAY,
+    build_dataset,
+    instant_table,
 )
 from energy_dispatch.models.t15 import to_output, wind_alert
 
@@ -47,10 +54,10 @@ class PredictionInputError(ValueError):
 
 
 def load_model(problem: str, path: str | os.PathLike | None = None) -> dict:
-    """Carga el bundle (joblib) de `models/gb_t15_<problem>.pkl` y comprueba su contenido."""
+    """Carga el modelo seleccionado; un benchmark antiguo solo se carga por ruta explícita."""
     if problem not in SIGNALS:
         raise PredictionInputError(f"Problema desconocido: {problem!r}. Usa {list(SIGNALS)}.")
-    path = Path(path) if path else MODELS_DIR / f"gb_t15_{problem}.pkl"
+    path = Path(path) if path else MODELS_DIR / f"t15_{problem}.pkl"
     if not path.exists():
         raise FileNotFoundError(f"No existe {path}. Entrena el modelo de {problem!r} con "
                                 "notebooks/7_train_t15.ipynb (o python scripts/run_data_pipeline.py).")
@@ -84,7 +91,9 @@ def predict(readings: pd.DataFrame, problem: str = "wind", stations: pd.DataFram
             bundle: dict | None = None) -> dict:
     """Predice el valor a t+15 min a partir de las lecturas hasta t (la última fecha)."""
     bundle = bundle or load_model(problem)
-    stations = stations if stations is not None else pd.read_json(STATIONS_PATH)
+    if stations is None:
+        stations = (pd.DataFrame(bundle["stations"]) if "stations" in bundle
+                    else pd.read_json(STATIONS_PATH))
     df = _check_readings(readings, problem, stations)
 
     instants = instant_table(df, stations)
@@ -130,12 +139,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Predice la generación o el consumo a t+15 min.")
     parser.add_argument("--readings", required=True, help="Lecturas (.csv o .json)")
     parser.add_argument("--problem", choices=list(SIGNALS), default="wind")
-    parser.add_argument("--model", help="Ruta del .pkl (por defecto models/gb_t15_<problema>.pkl)")
+    parser.add_argument("--model", help="Ruta del .pkl (por defecto models/t15_<problema>.pkl)")
     parser.add_argument("--stations", help="Tabla de estaciones (.json)")
     args = parser.parse_args(argv)
     try:
         bundle = load_model(args.problem, args.model)
-        stations = pd.read_json(args.stations) if args.stations else pd.read_json(STATIONS_PATH)
+        stations = pd.read_json(args.stations) if args.stations else None
         result = predict(read_readings(args.readings), args.problem, stations, bundle)
     except (PredictionInputError, FileNotFoundError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)

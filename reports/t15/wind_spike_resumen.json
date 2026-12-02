@@ -1,0 +1,10 @@
+{
+  "test_desde": "2026-07-06 13:00:00+00:00",
+  "test_hasta": "2026-09-17 21:40:00+00:00",
+  "n_test": 21129,
+  "split_test_fraction": 0.2,
+  "timezone": "America/Aruba",
+  "fraccion_error_18h_primeros_15min": 0.6774893155058891,
+  "episodio_crudo_igual_limpio": true,
+  "origen_exacto_discontinuidad": "No determinado; anterior al pipeline del repositorio."
+}

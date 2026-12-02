@@ -1,10 +1,13 @@
+import joblib
 import numpy as np
 import pandas as pd
 import pytest
 
 from energy_dispatch.features.t15 import FREQ, TARGET, build_dataset, feature_columns, instant_table
 from energy_dispatch.models.gradient_boosting import make_gradient_boosting
-from energy_dispatch.predict import PredictionInputError, predict
+from energy_dispatch.models.selection import selected_model
+from energy_dispatch.models.t15 import to_output
+from energy_dispatch.predict import PredictionInputError, load_model, predict
 
 STATIONS = pd.DataFrame({"id": ["a", "b", "c"], "distance_m": [100.0, 200.0, 300.0]})
 
@@ -64,3 +67,36 @@ def test_insufficient_history_raises(bundle):
     short = readings[readings["timestamp"] < readings["timestamp"].min() + pd.Timedelta("2h")]
     with pytest.raises(PredictionInputError, match="Historia insuficiente"):
         predict(short, "wind", STATIONS, bundle)
+
+
+@pytest.mark.parametrize("problem", ["wind", "demand"])
+@pytest.mark.parametrize("algorithm,features", [
+    ("persistencia", ["now"]),
+    ("naive_estacional", ["now", "same_time_yesterday"]),
+    ("media_train", ["now"]),
+    ("media_por_hora", ["target_hour_local"]),
+    ("ridge", ["now", "day_of_week"]),
+    ("gradient_boosting", ["day_off"]),  # DeltaRegressor sigue necesitando now.
+])
+def test_selected_model_roundtrip_from_readings(tmp_path, monkeypatch, problem, algorithm, features):
+    readings = _readings()
+    # Señal auxiliar sintética y causal para comprobar la interfaz, no validar demanda.
+    time = pd.DatetimeIndex(readings["timestamp"])
+    readings["consumo_estimado_isla_kw"] = 100_000 + 5_000 * np.sin(time.hour / 24 * 2 * np.pi)
+    instants = instant_table(readings, STATIONS)
+    data = build_dataset(instants, problem)
+    model = selected_model({"algorithm": algorithm, "features": features},
+                           {"max_iter": 2}, 1.).fit(data, data[TARGET])
+    inputs = list(dict.fromkeys([*features, "now"]))
+    bundle = {"model": model, "features": inputs, "problem": problem,
+              "stations": STATIONS.to_dict(orient="records")}
+    model_path = tmp_path / f"t15_{problem}.pkl"
+    joblib.dump(bundle, model_path)
+    monkeypatch.setattr("energy_dispatch.predict.MODELS_DIR", tmp_path)
+    # El catálogo externo no debe ser necesario al cargar un paquete nuevo.
+    monkeypatch.setattr("energy_dispatch.predict.STATIONS_PATH", tmp_path / "absent.json")
+    reloaded = load_model(problem)
+    result = predict(readings, problem, bundle=reloaded)
+    last = build_dataset(instants, problem, require_target=False).iloc[[-1]]
+    expected = to_output(model.predict(last[inputs]), problem)[0]
+    assert result["prediction_kw"] == pytest.approx(expected)
