@@ -1,5 +1,0 @@
-modelo,mae_kw_mean,mae_kw_std,n_variables,fijado,dentro_tolerancia
-senal_calendario,639.2772940991383,14.903375981410012,20,True,True
-todas,646.1184080536343,15.56099472773345,29,False,False
-senal,719.1367162242086,31.09954140837771,16,False,False
-solo_valor_actual,1282.0030547111444,54.69327214376434,1,False,False

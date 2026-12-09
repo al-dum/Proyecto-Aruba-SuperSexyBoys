@@ -1,315 +1,306 @@
-# T9 y T10: modelos a t+15 min (Gradient Boosting)
+# T9/T10: cierre del experimento causal a t+15
 
-Entrenamiento, comparación, evaluación y exportación de los modelos de pronóstico a
-**15 minutos vista** para las dos señales del EDA (`notebooks/5_eda_notebook.ipynb`):
+**Ejecución:** `causal_v2_20261202T142549Z`, 2 de diciembre de 2026,
+14:25–14:45 UTC. Se regeneraron los datos, se ejecutaron los ocho notebooks y
+se verificaron exportación, recarga e inferencia. Las cifras siguientes proceden
+de los CSV/JSON nuevos de `reports/t15/`, no del benchmark del 30 de noviembre.
 
-- **Viento → generación eólica** del parque Vader Piet (kW).
-- **Consumo eléctrico de la isla** (kW).
+> **Alcance:** prototipo experimental con **reevaluación histórica**.
+> Las fechas ya se habían consultado al diseñar correcciones. Este cierre no es
+> una validación independiente ni una demostración sobre producción/demanda medidas.
+> Los paquetes lo identifican como `historical_reassessment_not_independent`.
 
-Se siguen los capítulos 9–13 de `docs/EntrenamientoML.pdf` y `docs/METODOLOGIA.md` §7–9.
+## 1. Evidencias y conservación del benchmark
 
-<!-- [REVISIÓN 2026-12-08] Aviso añadido -->
-> **Revisión 2026-12-08: cifras pendientes de actualizar.** Se añadió la selección de variables
-> (notebook 7, sección 4.2) y el modelo pasa a usar solo **señal + calendario** (20 variables en
-> vez de 29–34). Las tablas de abajo son de la versión anterior, con todas las variables. Al volver
-> a ejecutar el notebook 7 se regeneran `reports/t15/` y los `.pkl`; entonces hay que copiar aquí
-> las cifras nuevas. En la validación cruzada de la selección, el conjunto reducido fue mejor:
-> viento 80 frente a 86 kW, demanda 640 frente a 646 kW (con hiperparámetros provisionales).
+- Registro de ejecución y validación:
+  [`reports/closure/causal_v2_20261202T142549Z/manifest.json`](../reports/closure/causal_v2_20261202T142549Z/manifest.json).
+- Benchmark anterior completo, local y no versionado:
+  `data/interim/experiment_closure/causal_v2_20261202T142549Z/baseline/`.
+  Conserva datos procesados, informes, figuras, modelos, notebooks, documentación
+  y una copia del código del commit `7fdbf1f`.
+- Los CSV de los pasos 0–5 y el manifiesto de consumo producidos por el pipeline y
+  por los notebooks individuales tienen **los mismos SHA-256**.
+- Los datos originales y el Excel no se modificaron; sus huellas están registradas.
+- **73 tests pasan** antes y después del entrenamiento.
+- EDA: **12 figuras incrustadas**. Notebook 7: **20 imágenes incrustadas**.
+  La captura del EDA se repitió con backend inline, sin cambiar cálculos ni modelos;
+  su comprobación adicional está en
+  [`eda_inline/validation.json`](../reports/closure/causal_v2_20261202T142549Z/eda_inline/validation.json).
 
-<!-- [REVISIÓN 2026-12-08] Línea añadida: enlace a la solución del aviso -->
-La solución del aviso, con las cifras de la nueva ejecución, está en la sección [Solución del aviso](#solución-del-aviso) al final de este documento.
+La auditoría `wind_spike_*` sigue siendo la del benchmark anterior: **no se recalculó
+ni se usa para seleccionar el modelo nuevo**. Su evidencia numérica no debe
+atribuirse automáticamente a los paquetes recién exportados.
 
-## Cómo reproducirlo
+## 2. Datos y protocolo fijado
 
-1. `python scripts/run_data_pipeline.py` (el paso 5 necesita el Excel del CBS en `data/external/`).
-<!-- [REVISIÓN 2026-12-08] Eliminada la mención al tiempo de ejecución del notebook -->
-2. Ejecutar todas las celdas de `notebooks/7_entrenamiento_t15_gradient_boosting.ipynb`.
-3. `pytest tests/test_t15.py` para las comprobaciones de no-fuga.
+### Preparación causal
 
-| Fichero | Qué hace |
-|---|---|
-| `notebooks/7_entrenamiento_t15_gradient_boosting.ipynb` | T9 + T10 paso a paso y explicados; escribe `reports/t15/`, `reports/figures/t15_*` y `models/gb_t15_*.pkl` |
-| `src/energy_dispatch/features/t15.py` | Dataset sin fuga: una fila por instante, rejilla regular de 5 min, variables solo con pasado, objetivo en t+15, split temporal con purga |
-| `src/energy_dispatch/models/t15.py` | Baselines, Ridge, Gradient Boosting, métricas, validación cruzada temporal, alertas |
-| `tests/test_t15.py` | Si se cambian los datos posteriores a t, las variables de las filas ≤ t no cambian; el objetivo está exactamente a +15 min; no se cruzan huecos; la purga funciona |
+La limpieza comparte `data/cleaning.py`: una ausencia puede usar solo la medida
+original válida anterior, exactamente cinco minutos antes y de la misma estación.
+No se encadenan imputaciones ni se usa el vecino futuro. En esta ejecución hubo
+cero imputaciones, 82.944 duplicados exactos retirados y 1.268.064 filas limpias.
 
-## Planteamiento
+El consumo usa **`causal_v2`**, semilla 42, sin normalización de meses realizados
+ni calibración del máximo sobre la serie. Es simulación, no demanda medida.
+En la salida del generador: media aproximada de 112,3 MW, mínimo 73,3 MW y máximo
+156,6 MW; pico/media 1,394 es un resultado, no un cociente impuesto.
 
-<!-- [REVISIÓN 2026-12-08] Cambiado: antes la lista incluía meteorología y viento de cada estación como entradas del modelo. -->
-<!-- [REVISIÓN 2026-12-08] Corregido tras la ejecución: el viento usa solo la señal (16 variables), la demanda señal + calendario (20). -->
-- **Cada fila es un instante de emisión t.** Variables de la señal: valor actual, retardos
-  (5 min–2 h), incrementos, medias y desviaciones móviles hacia atrás (30 min, 1 h, 3 h) y valor
-  de ayer a la hora del objetivo. Variables de calendario del instante objetivo: hora en
-  seno/coseno, día de la semana y festivos de Aruba. El modelo de **viento** usa solo la señal
-  (16 variables); el de **demanda**, señal + calendario (20 variables).
-- **Selección de variables** (notebook 7, sección 4.2): se comparan con validación cruzada
-  cuatro conjuntos (solo el valor actual; señal; señal + calendario; todo). La meteorología
-  actual y el viento de cada estación no mejoran a 15 min y se quedan fuera. `build_dataset`
-  los sigue calculando para la comparación y para el análisis de calor.
-- **Viento:** se predice el viento del parque (km/h) y la generación se obtiene con la curva
-  V90 (`wind_kmh_to_power_kw`), como en `docs/MODELO_GRADIENT_BOOSTING.md`. Las métricas se
-  dan en kW de generación, que es lo que se entrega al despacho.
-- **Se predice el cambio, no el nivel** (`DeltaRegressor`): a 15 min el valor actual explica
-  casi todo y lo que hay que aprender es la variación. Además, los árboles no extrapolan: un
-  árbol que predice niveles se queda clavado en el máximo de entrenamiento.
-- **Split temporal 80/20:** desarrollo del 31-mar al 12-jun de 2026 (20 957 instantes) y
-  prueba del 12-jun al 30-jun (5 241). Se purgan de desarrollo las filas cuyo objetivo cae
-  dentro de prueba.
-- **Validación (T9):** `TimeSeriesSplit` de 5 folds con `gap = 3` filas (15 min, el
-  horizonte) sobre desarrollo. Imputación y escalado van dentro del pipeline.
-  `early_stopping` de Gradient Boosting desactivado: su validación interna es aleatoria.
+El manifiesto `aruba_readings_with_consumption.metadata.json` identifica el método
+y la huella del CSV:
 
-## T9: entrenamiento y comparación
-
-### Ajuste de hiperparámetros
-
-72 configuraciones (`learning_rate`, `max_iter`, `max_leaf_nodes`, `min_samples_leaf`, `loss`)
-× 5 folds por señal. Todas en `reports/t15/<señal>_gb_experimentos.csv`.
-
-| | Viento | Demanda |
-|---|---|---|
-| `learning_rate` | 0.03 | 0.03 |
-| `max_iter` | 500 | 200 |
-| `max_leaf_nodes` | 7 | 15 |
-| `min_samples_leaf` | 50 | 200 |
-| `loss` | absolute_error | absolute_error |
-
-En las dos señales gana `absolute_error` con árboles pequeños. Es lo mismo que se vio a 1 h:
-a corto plazo el cambio de la señal es casi todo ruido y un modelo flexible con pérdida
-cuadrática lo persigue (peor configuración: 96 kW en viento y 716 kW en demanda).
-
-### Comparación en validación cruzada (MAE en kW, media ± desviación de 5 folds)
-
-| Modelo | Viento → generación | Demanda |
-|---|---:|---:|
-| **Gradient Boosting** | **79 ± 5** | **638 ± 13** |
-| Ridge | 92 ± 16 | 741 ± 28 |
-| Persistencia | 118 ± 6 | 1 280 ± 49 |
-| Media por hora | 502 ± 62 | 7 269 ± 2 211 |
-| Naive estacional (ayer) | 684 ± 118 | 5 796 ± 991 |
-| Media de entrenamiento | 1 347 ± 34 | 15 425 ± 1 399 |
-
-Detalle por fold en `reports/t15/<señal>_cv_por_fold.csv`.
-
-## T10: evaluación en prueba y modelo final
-
-La prueba se usa **una sola vez**, con los modelos reentrenados en todo desarrollo.
-
-### Métricas en prueba (12–30 de junio)
-
-| Modelo | Viento: MAE kW | RMSE kW | R² | Demanda: MAE kW | RMSE kW | MAPE | R² |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **Gradient Boosting** | 79.0 | 129.8 | 0.992 | **625** | **788** | **0.52 %** | 0.998 |
-| Ridge | **76.6** | **128.8** | 0.992 | 717 | 909 | 0.59 % | 0.997 |
-| Persistencia | 104.3 | 157.2 | 0.988 | 1 299 | 1 622 | 1.08 % | 0.991 |
-
-No se da MAPE para la generación: vale 0 a menudo y el MAPE no tiene sentido.
-
-### Por horizonte (MAE en kW, prueba)
-
-| Horizonte | Viento: GB | Ridge | Persistencia | Demanda: GB | Ridge | Persistencia |
-|---|---:|---:|---:|---:|---:|---:|
-| 5 min | 43 | 41 | 47 | 357 | 377 | 523 |
-| **15 min** | **79** | 77 | 104 | **625** | 717 | 1 299 |
-| 30 min | 124 | 122 | 190 | 902 | 1 142 | 2 441 |
-| 1 h | 151 | 195 | 356 | 1 295 | 1 935 | 4 697 |
-
-### Cerca de los umbrales de seguridad (T2)
-
-**Viento** (alertas del paso 3 sobre el viento del parque a t+15: crítico < 22.2 km/h,
-moderado < 31.4 km/h):
-
-| Modelo | Acierto de alerta | Críticas detectadas | Falsas alarmas críticas | Críticas no avisadas | MAE kW a ±2 km/h de un umbral |
-|---|---:|---:|---:|---:|---:|
-| Gradient Boosting | **98.0 %** | 96.8 % | **60** | 47 | **83** |
-| Ridge | 97.7 % | **98.3 %** | 93 | **25** | 85 |
-| Persistencia | 97.5 % | 95.7 % | 66 | 64 | 112 |
-
-**Demanda** (horas punta = 10 % de mayor consumo; calor = temperatura ≥ 30.3 °C, umbral
-moderado del documento de umbrales):
-
-| Modelo | MAE kW en punta | MAE kW con calor |
-|---|---:|---:|
-| **Gradient Boosting** | **760** | **647** |
-| Ridge | 982 | 771 |
-| Persistencia | 1 611 | 1 684 |
-
-Error por hora local en `reports/t15/<señal>_test_error_por_hora.csv` y
-`reports/figures/t15_<señal>_error_por_hora.png`. En viento todos los modelos fallan más a
-las 18 h (el cambio diario brusco ya visto a 1 h); Gradient Boosting es el que menos.
-
-### Elección del modelo final
-
-- **Demanda: Gradient Boosting**, sin discusión. Es el mejor en validación y en prueba, reduce
-  el error de la persistencia a la mitad y es el mejor justo cuando más importa al despacho
-  (puntas y calor).
-- **Viento: Gradient Boosting**, con matices. Se elige por validación cruzada (79 frente a
-  92 kW de Ridge y con la mitad de variabilidad entre folds). En prueba Ridge queda 2.4 kW por
-  delante, una diferencia menor que la desviación entre folds: a 15 min están empatados y los
-  dos mejoran la persistencia un 24–27 %. La balanza se inclina hacia Gradient Boosting porque
-  es mucho mejor desde 1 h (151 frente a 195 kW), da menos falsas alarmas críticas y falla menos
-  en la hora punta de error (18 h). A cambio, deja sin avisar más alertas críticas que Ridge
-  (47 frente a 25): si en la interfaz se prefiere no perder ninguna, conviene un pronóstico
-  conservador (`loss="quantile"`, cuantil 0.3) o un margen sobre el umbral.
-
-### Exportación
-
-`models/gb_t15_wind.pkl` y `models/gb_t15_demand.pkl` (joblib). Cada fichero es un
-diccionario con el modelo y lo necesario para usarlo en `predict.py` (T12):
-
-```python
-import joblib
-bundle = joblib.load("models/gb_t15_demand.pkl")
-bundle["model"].predict(X)   # X = build_dataset(instant_table(lecturas, estaciones), "demand")
-bundle["features"], bundle["horizon"], bundle["history_needed"], bundle["test_metrics"]
-bundle["versions"]           # Python 3.14, scikit-learn 1.9.1, pandas 3.1.1, numpy 2.5.4
+```text
+a3fb63c7de603a8f8f3c55bb735be2b90a9997fbd9780911e7f6946a2ea5ddee
 ```
 
-- Para el viento, `predict` devuelve km/h: la generación es
-  `wind_kmh_to_power_kw(pred)` y la alerta `wind_alert(pred)`.
-- Se necesitan **24 h de lecturas previas** cada 5 min (retardos, medias móviles y "ayer a la
-  misma hora").
-- Se entrenó con las mismas versiones que el `.venv` del proyecto y se comprobó que el
-  modelo recargado reproduce las mismas predicciones (PDF §13.3). Cargarlo con otra versión de
-  scikit-learn puede fallar o avisar.
-- Para cargarlo hay que poder importar `energy_dispatch` (`pip install -e .`).
+### Tabla supervisada y particiones
 
-## Limitaciones
+| Magnitud | Ambos problemas |
+|---|---:|
+| Filas del paso 5, tres estaciones | 316.968 |
+| Instantes observados | 105.656 |
+| Posiciones de rejilla, incluidos huecos | 109.988 |
+| Ejemplos elegibles con señal actual y objetivo | 105.644 |
+| Desarrollo después de purga | 84.512 |
+| Prueba | 21.129 |
+| Ejemplos purgados en el borde | 3 |
 
-- **El consumo es sintético** (paso 5). El modelo aprende a reproducir el generador de
-  `consumption.py`, no la demanda real de Aruba. Además, ese generador fija el nivel con la
-  media de cada mes completo, así que la serie ya "conoce" su media mensual. Los números de
-  demanda miden la calidad sobre esa estimación, no en producción.
-- **Solo tres meses** (abril–junio): no hay estacionalidad anual. La prueba cubre 19 días de
-  junio.
-- **A 15 min el viento casi no cambia** (la persistencia falla 0.17 km/h de media). La ventaja
-  de cualquier modelo es pequeña en términos absolutos; donde Gradient Boosting aporta de
-  verdad es a partir de 30 min–1 h.
+Fechas **de emisión**, en UTC:
 
-<!-- [REVISIÓN 2026-12-08] Sección nueva: cifras de la ejecución del notebook 7 tras la selección de variables -->
-## Solución del aviso
+- Desarrollo: `2025-09-01 00:20` a `2026-07-06 12:40`.
+- Prueba: `2026-07-06 13:00` a `2026-09-17 21:40`.
+- La respuesta es exactamente quince minutos posterior.
 
-Cifras de la ejecución del notebook 7 del 8 de diciembre de 2026, con la selección de variables
-de la sección 4.2. Sustituyen a las tablas anteriores de este documento, que se conservan como
-referencia de la versión con todas las variables. Mismo split, mismos folds y misma prueba.
+Dentro de desarrollo se fijaron cinco folds expansivos, `gap=3` **filas**, diez
+valores de `alpha` de Ridge y 72 configuraciones de Gradient Boosting por problema.
+El gap puede cubrir más tiempo si faltan ejemplos; no representa tres minutos.
+Imputación/escalado/one-hot de Ridge se ajustan dentro de cada entrenamiento.
+No se hizo validación anidada: los errores CV de selección pueden ser optimistas.
 
-### Selección de variables (validación cruzada, MAE en kW)
+## 3. Selección cerrada antes de prueba
 
-<!-- [REVISIÓN 2026-12-08] Cambiado: los conjuntos pasan de elegirse en cada ejecución a fijarse por señal -->
-Configuración provisional de Gradient Boosting (`PARAMS_SELECCION`). En esta ejecución el
-conjunto se eligió con una regla automática (el más pequeño a menos de un 1 % del mejor).
-Después se fijó un conjunto por señal en `DEFAULT_GROUPS` (`features/t15.py`), el mismo que
-salió aquí, y el notebook pasó a comprobarlo en vez de elegirlo (ver el último punto).
+La regla de `models/selection.py` admite candidatos a como máximo el **1 % del
+menor MAE CV** y prefiere sencillez de algoritmo, menos entradas, menor MAE y
+menor dispersión, en ese orden. No recibe la prueba. El ruido añadido se analiza,
+pero no es una configuración seleccionable.
 
-| Conjunto | Variables (viento / demanda) | Viento | Demanda |
-|---|---:|---:|---:|
-| Solo valor actual | 1 / 1 | 118.6 ± 5.6 | 1 282.0 ± 54.7 |
-| Señal | 16 / 16 | **80.7 ± 5.7** (fijado) | 719.1 ± 31.1 |
-| Señal + calendario | 20 / 20 | 79.9 ± 6.5 | **639.3 ± 14.9** (fijado) |
-| Todas | 34 / 29 | 84.5 ± 4.9 | 646.1 ± 15.6 |
+| Problema | Configuración seleccionada | Entradas de inferencia | MAE CV ± desviación, kW |
+|---|---|---:|---:|
+| Viento | GB `sin_meteorologia` | 26 | 65,38 ± 3,85 |
+| Demanda | GB `sin_historia_senal` | 14 | 465,67 ± 38,70 |
 
-- **Viento:** señal y señal + calendario quedan prácticamente empatados (diferencia de 0.8 kW,
-  menor que la desviación entre folds). La regla elige el conjunto más pequeño, la señal sola. El
-  margen frente al límite del 1 % es de 0.008 kW: la elección es frágil y con otra versión de las
-  librerías puede salir señal + calendario. En la práctica ambos son equivalentes.
-- **Demanda:** el calendario sí aporta (719 frente a 639 kW). La meteorología y el viento del
-  parque no (646 kW).
-- En las dos señales, el conjunto con todas las variables es peor que el elegido.
-<!-- [REVISIÓN 2026-12-08] Punto añadido -->
-- **Conjuntos fijados.** Como la elección del viento dependía de 0.008 kW, los conjuntos se
-  fijaron en el código: viento = señal y demanda = señal + calendario. Son los que usan los
-  `.pkl` y las cifras de esta sección. La sección 4.2 del notebook ya no elige: muestra la
-  comparación y avisa si el conjunto fijado supera en más de un 1 % al mejor. En el viento ese
-  aviso puede aparecer en alguna ejecución sin indicar un problema real, porque los dos
-  conjuntos empatan dentro de la variación entre folds.
+- En viento, el mínimo CV fue `sin_estaciones`: 65,31 kW, con 28 entradas.
+  `sin_meteorologia` queda dentro del 1 % y usa 26, por lo que la regla la prefiere.
+  Retirar ese grupo **no elimina el viento de las estaciones ni la historia eólica**.
+- En demanda, el mínimo fue `sin_meteorologia`: 463,45 kW y 21 entradas.
+  `sin_historia_senal` obtiene 465,67 kW, dentro de la tolerancia, y necesita 14
+  entradas: 13 para el estimador y `now` como ancla de `DeltaRegressor`.
+  **No es un modelo que ignore el consumo actual.**
+
+La tolerancia es práctica, no un contraste de significación. Los hiperparámetros
+de cada subconjunto no se vuelven a optimizar; la elección se limita al catálogo
+ensayado. Decisiones y candidatos completos: `<problema>_seleccion.csv` y
+`<problema>_resumen.json`.
 
 ### Hiperparámetros elegidos
 
-| | Viento | Demanda |
-|---|---|---|
-| `learning_rate` | 0.03 | 0.03 |
-| `max_iter` | 500 | 200 |
-| `max_leaf_nodes` | 15 | 15 |
-| `min_samples_leaf` | 50 | 200 |
-| `loss` | absolute_error | absolute_error |
-
-Peor configuración: 100.2 kW en viento y 702.1 kW en demanda. En demanda, `squared_error` queda
-casi empatada con `absolute_error` (635.6 frente a 635.2 kW).
-
-### Comparación en validación cruzada (MAE en kW, media ± desviación de 5 folds)
-
-| Modelo | Viento → generación | Demanda |
+| Parámetro | Viento | Demanda |
 |---|---:|---:|
-| **Gradient Boosting** | **79.4 ± 5.4** | **635.2 ± 16.7** |
-| Ridge | 89.0 ± 5.6 | 739.9 ± 29.3 |
-| Persistencia | 118.0 ± 5.5 | 1 280.4 ± 48.7 |
-| Media por hora | 502.3 ± 62.0 | 7 269.0 ± 2 211.4 |
-| Naive estacional (ayer) | 684.0 ± 118.1 | 5 795.8 ± 990.7 |
-| Media de entrenamiento | 1 347.1 ± 33.5 | 15 425.1 ± 1 399.3 |
+| `learning_rate` | 0,03 | 0,03 |
+| `max_iter` | 200 | 200 |
+| `max_leaf_nodes` | 31 | 31 |
+| `min_samples_leaf` | 50 | 500 |
+| `loss` | `squared_error` | `squared_error` |
+| `alpha` de Ridge | 10.000 | 0,0001 |
 
-### Métricas en prueba (12–30 de junio)
+### Comparación CV, media ± desviación en kW
 
-| Modelo | Viento: MAE kW | RMSE kW | R² | Demanda: MAE kW | RMSE kW | MAPE | R² |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **Gradient Boosting** | **72.3** | **125.0** | 0.993 | **624** | **787** | **0.52 %** | 0.998 |
-| Ridge | 79.3 | 131.4 | 0.992 | 722 | 915 | 0.60 % | 0.997 |
-| Persistencia | 104.3 | 157.2 | 0.988 | 1 299 | 1 622 | 1.08 % | 0.991 |
+| Modelo | Viento → generación | Consumo causal simulado |
+|---|---:|---:|
+| Seleccionado | 65,38 ± 3,85 | 465,67 ± 38,70 |
+| GB completo | 65,55 ± 3,59 | 465,51 ± 40,44 |
+| Ridge ajustado | 74,32 ± 2,92 | 565,86 ± 36,18 |
+| Persistencia | 102,15 ± 4,14 | 951,21 ± 84,51 |
+| Naive estacional | 575,82 ± 48,77 | 3.938,52 ± 237,84 |
+| Media por hora | 416,62 ± 39,36 | 10.464,37 ± 4.050,67 |
+| Media de entrenamiento | 1.187,45 ± 33,15 | 13.751,07 ± 2.475,95 |
 
-### Por horizonte (MAE en kW, prueba)
+La fila seleccionada corresponde a su candidato de ablación; las demás al informe
+`cv_comparacion`. Las desviaciones entre folds **no son intervalos de confianza**.
 
-| Horizonte | Viento: GB | Ridge | Persistencia | Demanda: GB | Ridge | Persistencia |
+## 4. Redundancia y ablación
+
+Se calculan únicamente en desarrollo, excluyendo `day_of_week` de Pearson/VIF.
+
+| Diagnóstico numérico del catálogo completo | Viento | Demanda |
+|---|---:|---:|
+| Entradas numéricas | 33 | 28 |
+| Pares con \|r\| ≥ 0,95 | 32 | 35 |
+| VIF ≤5 | 7 | 7 |
+| VIF entre 5 y 10 | 1 | 3 |
+| VIF >10, finito | 14 | 13 |
+| VIF infinito | 11 | 5 |
+
+Hay dependencias deliberadas: `diff = now − lag` y, en viento, `now` como media
+ponderada de las estaciones. El VIF no decide la selección ni demuestra que
+una variable ayude a los árboles.
+
+Cambios de MAE CV respecto al GB completo, en kW; positivo significa más error:
+
+| Variante | Viento | Demanda |
+|---|---:|---:|
+| Sin calendario | +5,98 | +53,52 |
+| Solo historia | +5,14 | +75,46 |
+| Sin historia | +2,10 | +0,16 |
+| Sin meteorología | −0,17 | −2,06 |
+| Sin estaciones | −0,25 | — |
+| Sin viento del parque | — | +1,04 |
+| Todas + ruido | −0,02 | +0,11 |
+
+El calendario produce el mayor deterioro al retirar un único grupo, compatible
+tanto con la fórmula de consumo como con el patrón horario de la fuente eólica.
+Los pequeños cambios de otros grupos no demuestran inutilidad general. La
+variante con ruido tampoco demuestra inmunidad al sobreajuste.
+
+## 5. Evaluación del tramo histórico de prueba
+
+### Métricas globales
+
+| Modelo | Viento MAE kW | RMSE kW | R² | Demanda MAE kW | RMSE kW | R² |
 |---|---:|---:|---:|---:|---:|---:|
-| 5 min | 40 | 42 | 47 | 357 | 379 | 523 |
-| **15 min** | **72** | 79 | 104 | **624** | 722 | 1 299 |
-| 30 min | 111 | 130 | 190 | 900 | 1 152 | 2 441 |
-| 1 h | 171 | 223 | 355 | 1 291 | 1 946 | 4 697 |
+| **Seleccionado** | **63,78** | **97,88** | **0,9960** | **524,07** | **661,66** | **0,9978** |
+| GB completo | 64,82 | 101,67 | 0,9956 | 525,78 | 663,03 | 0,9978 |
+| Ridge ajustado | 75,21 | 146,06 | 0,9910 | 610,88 | 774,68 | 0,9970 |
+| Persistencia | 106,40 | 181,61 | 0,9861 | 1.083,61 | 1.338,33 | 0,9911 |
+| Naive estacional | 600,04 | 1.095,68 | 0,4939 | 4.007,78 | 5.161,02 | 0,8672 |
+| Media por hora | 423,96 | 792,81 | 0,7350 | 13.143,51 | 13.963,72 | 0,0277 |
+| Media de entrenamiento | 1.244,10 | 1.543,48 | −0,0044 | 16.088,34 | 19.349,54 | −0,8671 |
 
-### Cerca de los umbrales de seguridad (T2)
+Los seleccionados mejoran el MAE de persistencia aproximadamente un **40,06 %**
+en generación y un **51,64 %** en demanda. No son porcentajes de aciertos.
+Su sesgo es −0,49 kW y +0,58 kW, respectivamente. El seleccionado eólico tiene
+MAE de **0,1052 km/h**; el de demanda, MAPE de **0,4266 %**. No se usa MAPE en
+generación porque puede valer cero.
 
-**Viento:**
+### Alertas y segmentos
 
-| Modelo | Acierto de alerta | Críticas detectadas | Falsas alarmas críticas | Críticas no avisadas | MAE kW a ±2 km/h de un umbral |
+Las alertas se derivan del viento estimado del parque; no son eventos de seguridad
+medidos. Los umbrales de velocidad invierten el 15/40 % nominales antes de pérdidas.
+Tras pérdidas corresponden aproximadamente a 4.050/10.800 kW netos; el máximo
+modelado es 27.000 kW frente a 30.000 nominales. Se incluye el *cut-out* ≥90 km/h.
+
+| Modelo eólico | Acierto de alerta | Recall crítico | Falsas críticas | Críticas no avisadas | MAE cerca de déficit, kW |
 |---|---:|---:|---:|---:|---:|
-| **Gradient Boosting** | **98.0 %** | **97.9 %** | 71 | **32** | **78** |
-| Ridge | 97.5 % | 97.0 % | 87 | 44 | 89 |
-| Persistencia | 97.5 % | 95.7 % | **66** | 64 | 112 |
+| Seleccionado | 98,80 % | 98,20 % | 139 | 111 | 55,83 |
+| GB completo | 98,79 % | 98,15 % | 136 | 114 | 56,56 |
+| Ridge | 98,18 % | 97,87 % | 243 | 131 | 73,27 |
+| Persistencia | 97,58 % | 95,97 % | 245 | 248 | 104,55 |
 
-**Demanda:**
+Hay 6.152 etiquetas críticas y 10.141 ejemplos a ±2 km/h de los límites de
+déficit; esa ventana de proximidad no incluye el *cut-out*. El seleccionado
+reduce omisiones respecto al GB completo, pero tiene tres falsas alarmas más:
+**no domina todas las métricas**.
 
-| Modelo | MAE kW en punta (10 %) | MAE kW con calor |
+| Modelo de demanda | MAE del 10 % de mayor consumo, kW | MAE con temperatura ≥30,3 °C en t, kW |
 |---|---:|---:|
-| **Gradient Boosting** | **760** | **645** |
-| Ridge | 978 | 773 |
-| Persistencia | 1 611 | 1 684 |
+| Seleccionado | 610,59 | 539,67 |
+| GB completo | 615,47 | 536,96 |
+| Ridge | 778,50 | 641,86 |
+| Persistencia | 1.247,86 | 1.445,43 |
 
-En las dos señales la hora con más error sigue siendo las 18 h locales (Gradient Boosting: 246 kW
-en viento y 839 kW en demanda), y Gradient Boosting sigue siendo el modelo que menos falla en
-esa hora.
+Soportes: 2.113 ejemplos en pico y 8.014 con calor. El seleccionado tampoco tiene
+el menor error en todos los segmentos: la decisión ya estaba cerrada en desarrollo.
 
-### Qué cambia respecto a la versión con todas las variables
+### Horas locales y figuras
 
-| | Antes (todas las variables) | Ahora (variables seleccionadas) |
+El seleccionado eólico tiene su mayor MAE horario a las 3 h (**82,61 kW**) y el
+menor a las 12 h (**47,13 kW**). A las 18 h obtiene **71,72 kW**, frente a 225,63
+de persistencia y 212,29 de Ridge. La discontinuidad de origen sigue limitando
+la interpretación meteorológica de esa franja.
+
+El seleccionado de demanda tiene su mayor MAE a las 20 h (**628,65 kW**) y el
+menor a las 2 h (**421,74 kW**).
+
+Los informes horarios incluyen `seleccionado`. Las figuras tituladas
+**Gradient Boosting/GB** muestran el benchmark completo, no necesariamente el
+subconjunto seleccionado: deben leerse con esa etiqueta, sin atribuirles las
+métricas del paquete final.
+
+### Otros horizontes: diagnóstico de los benchmarks completos
+
+MAE en kW; no se vuelve a seleccionar ni se exporta un modelo final por horizonte:
+
+| Horizonte | Viento GB | Ridge | Persistencia | Demanda GB | Ridge | Persistencia |
+|---|---:|---:|---:|---:|---:|---:|
+| 5 min | 38,24 | 40,05 | 46,85 | 301,19 | 319,68 | 436,71 |
+| 15 min | 64,82 | 75,21 | 106,40 | 525,78 | 610,88 | 1.083,61 |
+| 30 min | 92,81 | 117,31 | 193,78 | 748,14 | 976,94 | 2.027,98 |
+| 1 h | 135,96 | 185,62 | 364,96 | 1.077,55 | 1.648,95 | 3.873,03 |
+
+Se reutilizan los hiperparámetros de t+15. Objetivos, ejemplos y cortes se
+reconstruyen por horizonte; no es una comparación independiente para elegirlo.
+
+## 6. Qué cambia respecto al benchmark anterior
+
+| Referencia | Viento, MAE prueba kW | Demanda, MAE prueba kW |
 |---|---:|---:|
-| Viento, GB, MAE prueba 15 min | 79.0 kW | **72.3 kW** (−8.5 %) |
-| Viento, Ridge, MAE prueba 15 min | 76.6 kW | 79.3 kW |
-| Viento, GB, críticas no avisadas | 47 | **32** |
-| Viento, GB, MAE prueba a 1 h | **151 kW** | 171 kW |
-| Demanda, GB, MAE prueba 15 min | 625 kW | 624 kW |
-| Demanda, GB, MAE prueba a 1 h | 1 295 kW | 1 291 kW |
-| Variables del modelo (viento / demanda) | 34 / 29 | 16 / 20 |
+| GB completo del 30-nov | 64,82 | 575,72 |
+| GB completo del 2-dic | 64,82 | 525,78 |
+| Seleccionado del 2-dic | 63,78 | 524,07 |
+| Persistencia del 30-nov | 106,40 | 1.182,64 |
+| Persistencia del 2-dic | 106,40 | 1.083,61 |
 
-- **Viento a 15 min:** desaparece el empate con Ridge. Gradient Boosting pasa a ser el mejor
-  también en prueba (72 frente a 79 kW) y además deja sin avisar menos alertas críticas que Ridge
-  (32 frente a 44). Los dos matices de la elección anterior quedan resueltos.
-- **Demanda:** mismo error con 20 variables en vez de 29. El modelo es más simple sin perder
-  precisión.
-- **Viento a 1 h:** empeora (151 → 171 kW). La selección se hizo para 15 min; a horizontes más
-  largos, el viento de cada estación y el calendario sí aportan información. Si se usa un modelo
-  a 1 h, hay que repetir la selección de variables para ese horizonte en vez de reutilizar la de
-  15 min.
+La generación no cambió numéricamente en los benchmarks: no hubo imputaciones
+y se conserva la misma curva. En demanda cambió **la señal objetivo simulada**;
+el menor error no puede atribuirse como mejora del algoritmo sobre exactamente
+el mismo problema. Las comparaciones válidas entre modelos son las realizadas
+con la misma versión de señal dentro de cada ejecución.
 
-### Elección del modelo final
+## 7. Exportación, inferencia y entrega
 
-Se mantiene **Gradient Boosting para las dos señales**, ahora con más claridad en el viento: es
-el mejor en validación cruzada y en prueba, y el que mejor avisa las alertas críticas. Los
-`.pkl` de `models/` corresponden a esta ejecución.
+- Seleccionados: `models/t15_wind.pkl` y `models/t15_demand.pkl`.
+- Benchmarks completos **de esta ejecución**: `models/gb_t15_wind.pkl` y
+  `models/gb_t15_demand.pkl`. Los del 30-nov están en la copia anterior.
+- Exportaciones seleccionadas: 14:37:22 UTC y 14:45:06 UTC, respectivamente.
+- Versiones: Python 3.14.8, scikit-learn 1.9.1, pandas 3.1.1, NumPy 2.5.4,
+  joblib 1.6.0; entorno completo en `requirements-freeze.txt` del registro.
+- Cada paquete conserva entradas, estaciones, periodos, selección, versiones y
+  procedencia del consumo cuando corresponde. Solo cargar archivos de confianza.
+
+Se comprobó igualdad tras recarga sobre toda la prueba, reproducción de la
+selección desde los informes de desarrollo y equivalencia exacta entre API y CLI
+con las lecturas completas. La emisión final es `2026-09-17 21:55 UTC` y el objetivo
+`22:10 UTC`: 4.074,56 kW de generación, 22,2835 km/h y alerta `MODERATE`; demanda
+142.177,38 kW. Son ejemplos de inferencia, no errores medidos de una respuesta futura.
+
+La entrega comprimida se guarda localmente en
+`models/delivery/causal_v2_20261202T142549Z.tar.gz`, con modelos, código de
+inferencia, dependencias fijadas, informes y ejemplo de 48 h. Su comprobación de
+extracción, huellas e inferencia aislada se registra en
+`reports/closure/causal_v2_20261202T142549Z/delivery_validation.json`.
+Los binarios y la copia de datos están ignorados por Git: deben entregarse aparte.
+
+## 8. Criterio de cierre y límites
+
+El prototipo queda ejecutado y comprobado de extremo a extremo. **No queda
+certificado para producción**: faltan un periodo nuevo no consultado, mediciones
+eléctricas, procedencia meteorológica aclarada y validación de latencias/operación.
+Streamlit y despacho siguen sin integración completa.
+
+La demanda causal no deja de ser simulada; la fuente eólica conserva su
+discontinuidad de las 18:00; solo hay un ciclo anual y unas diez semanas de prueba;
+la selección reutiliza folds y puede ser optimista. No se cambiaron parámetros,
+umbrales o datos tras ver estos resultados para mejorar la prueba.
+
+Reproducción desde la raíz, con el entorno compatible y las entradas originales:
+
+```bash
+# Conserva antes los experimentos: estos comandos sobrescriben derivados.
+python scripts/run_data_pipeline.py --data-only
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 notebooks/6_eda_notebook.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 notebooks/7_train_t15.ipynb
+python -m pytest -q
+```
+
+Configuración fijada: ambos problemas, cinco folds, prueba 0,2, tolerancia 0,01,
+`RUN_WIND_AUDIT=False`. La ejecución registrada limitó OMP/OpenBLAS/MKL/NumExpr
+a dos hilos; los tiempos son locales, no garantías de latencia operativa.

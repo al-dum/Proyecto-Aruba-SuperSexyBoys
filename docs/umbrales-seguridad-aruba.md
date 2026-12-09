@@ -1,6 +1,21 @@
 # Justificación Técnica de Umbrales de Seguridad y Alerta Meteorológica
 ## Gemelo Digital de Aruba: Sistema de Predicción y Despacho Energético
 
+> **Estado documental, 2 de diciembre de 2026.** Este archivo conserva contexto
+> técnico heredado; las referencias numéricas `[n]` no incluyen aquí una bibliografía
+> que permita verificarlas. No se presentan como fuentes auditadas en esta revisión.
+> El código implementa las alertas eólicas descritas en §2.3 y usa 30,3 °C como
+> segmento descriptivo de evaluación de demanda, no como control térmico validado.
+> Las demás alertas y consecuencias operativas son propuestas de contexto.
+> No hay integración automática con despacho, BESS o control de frecuencia.
+> El estado comprobado está en [METODOLOGIA.md](METODOLOGIA.md).
+>
+> La entrada real del repositorio se llama
+> `data/raw/readings/aruba_readings_20260924.json`, no `aruba_lecturas.json`.
+> El campo `precipitation_mm` no acredita por su nombre una tasa en mm/h:
+> falta confirmar el intervalo de acumulación en la fuente antes de interpretar
+> los umbrales de lluvia de este documento.
+
 Este documento establece la justificación técnica, climática y operativa para los umbrales de seguridad y alerta aplicados a los atributos del archivo de lecturas meteorológicas (`aruba_lecturas.json`) en la isla de Aruba [7, 15, 169, 170]. 
 
 El diseño de estos umbrales responde directamente a la vulnerabilidad del sistema energético insular aislado de Aruba [132], operado por **WEB Aruba N.V.** (generación y desalinización) y **N.V. ELMAR** (distribución) [134], donde variables como la velocidad del viento y la temperatura determinan la estabilidad de la red (60 Hz) [148], el balance entre fuentes renovables y respaldo térmico (motores RECIP / Wärtsilä) [48, 136], y la demanda masiva de refrigeración [15, 141].
@@ -38,6 +53,29 @@ El diseño de estos umbrales responde directamente a la vulnerabilidad del siste
 ---
 
 ### 2.3. `wind_speed_kmh` (Velocidad del Viento en km/h)
+
+La implementación está en `src/energy_dispatch/features/wind.py` y el notebook 3;
+la curva V90 y el *cut-out* proceden del folleto local
+`ProductbrochureV90_3_0_UK.pdf`.
+
+- Diez turbinas V90 de 3 MW: **30 MW nominales**.
+- La generación calculada aplica pérdidas fijas del 10 %: máximo de **27 MW**.
+- Déficit crítico: viento inferior a aproximadamente **22,2 km/h**.
+- Déficit moderado: desde ese límite hasta aproximadamente **31,4 km/h**.
+- Parada de protección: viento **≥90 km/h** (25 m/s), también `CRITICAL`.
+- `NORMAL` comprende el intervalo restante por debajo del *cut-out*.
+
+Los límites de déficit invierten el **15 % y 40 % de la curva nominal antes de
+pérdidas**. Por eso corresponden aproximadamente a 4.050 y 10.800 kW netos en la
+función de generación, no a 4.500 y 12.000 kW netos. Si la entrada contiene
+`wind_power_kw`, el notebook 3 compara directamente con 4.500/12.000 kW:
+son dos ramas de la implementación, no una equivalencia exacta tras pérdidas.
+No se ha cambiado esa convención en la revisión documental.
+
+Se asume que el viento de estación representa el de referencia de la turbina,
+sin extrapolación de altura. La etiqueta del notebook 3 es por lectura de
+estación; `predict.py` la aplica al viento previsto del parque. No activa reservas
+ni acredita por sí sola el estado real de las turbinas o la seguridad de la red.
 
 ---
 
@@ -77,4 +115,9 @@ El diseño de estos umbrales responde directamente a la vulnerabilidad del siste
 
 ## 3. Conclusión e Integración en el Gemelo Digital
 
-La calibración de estos umbrales permite al **Gemelo Digital de Aruba** pasar de una monitorización pasiva a un **sistema reactivo de despacho energético de alerta temprana** [167, 168]. Al cruzar las lecturas en tiempo real (`aruba_lecturas.json`) con estos límites operacionales, el sistema puede predecir caídas eólicas o picos de demanda y activar oportunamente los motores recíprocos de respaldo (RECIP) o los sistemas BESS antes de que se produzca un desbalance de frecuencia o una interrupción del servicio eléctrico en la isla [48, 168, 182].
+La integración de alertas con decisiones de despacho es un **objetivo futuro**,
+no una funcionalidad terminada. El estado actual permite etiquetar viento y
+evaluar pronósticos sobre señales estimadas; no activa motores, BESS o reservas,
+ni ha demostrado prevenir interrupciones o desbalances de frecuencia. Antes de
+dar uso operativo a estos umbrales se necesitan fuentes trazables, mediciones,
+validación de falsas alarmas/omisiones y restricciones de despacho explícitas.

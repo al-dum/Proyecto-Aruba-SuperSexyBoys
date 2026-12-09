@@ -1,0 +1,133 @@
+6_eda_notebook.ipynb: celda 2/105
+6_eda_notebook.ipynb: celda 4/105
+6_eda_notebook.ipynb: celda 6/105
+{'Python': '3.14.8', 'pandas': '3.1.1', 'numpy': '2.5.4', 'matplotlib': '3.11.2'}
+6_eda_notebook.ipynb: celda 8/105
+6_eda_notebook.ipynb: celda 10/105
+6_eda_notebook.ipynb: celda 12/105
+6_eda_notebook.ipynb: celda 14/105
+Archivo: data/processed/5_island_consumption/aruba_readings_with_consumption.csv
+SHA-256: a3fb63c7de603a8f8f3c55bb735be2b90a9997fbd9780911e7f6946a2ea5ddee
+Filas: 316,968; columnas: 35; instantes: 105,656
+Periodo UTC: 2025-09-01 00:20:00+00:00 → 2026-09-17 21:55:00+00:00
+Validación desde 2026-04-17 03:45:00+00:00; prueba desde 2026-07-06 13:00:00+00:00
+<class 'pandas.DataFrame'>
+RangeIndex: 316968 entries, 0 to 316967
+Data columns (total 35 columns):
+ #   Column                             Non-Null Count   Dtype              
+---  ------                             --------------   -----              
+ 0   id                                 316968 non-null  str                
+ 1   station_id                         316968 non-null  str                
+ 2   timestamp                          316968 non-null  datetime64[us, UTC]
+ 3   temperature_c                      316968 non-null  float64            
+ 4   humidity_pct                       316968 non-null  float64            
+ 5   wind_speed_kmh                     316968 non-null  float64            
+ 6   wind_direction_deg                 316968 non-null  float64            
+ 7   pressure_hpa                       316968 non-null  float64            
+ 8   precipitation_mm                   316968 non-null  float64            
+ 9   visibility_km                      316968 non-null  float64            
+ 10  uv_index                           316968 non-null  float64            
+ 11  anomalous_jump_temperature_c       316968 non-null  bool               
+ 12  anomalous_jump_humidity_pct        316968 non-null  bool               
+ 13  anomalous_jump_wind_speed_kmh      316968 non-null  bool               
+ 14  anomalous_jump_wind_direction_deg  316968 non-null  bool               
+ 15  anomalous_jump_pressure_hpa        316968 non-null  bool               
+ 16  anomalous_jump_precipitation_mm    316968 non-null  bool               
+ 17  anomalous_jump_visibility_km       316968 non-null  bool               
+ 18  anomalous_jump_uv_index            316968 non-null  bool               
+ 19  suspicious_zero_temperature_c      316968 non-null  bool               
+ 20  suspicious_zero_humidity_pct       316968 non-null  bool               
+ 21  suspicious_zero_pressure_hpa       316968 non-null  bool               
+ 22  suspicious_zero_visibility_km      316968 non-null  bool               
+ 23  has_anomaly_flag                   316968 non-null  bool               
+ 24  was_imputed                        316968 non-null  bool               
+ 25  interval_since_previous            316968 non-null  str                
+ 26  gap_after_previous                 316968 non-null  bool               
+ 27  irregular_interval                 316968 non-null  bool               
+ 28  wind_alert                         316968 non-null  str                
+ 29  generacion_eolica_kw               316968 non-null  float64            
+ 30  generacion_eolica_kw_lag_1         316968 non-null  float64            
+ 31  generacion_eolica_kw_lag_2         316968 non-null  float64            
+ 32  generacion_eolica_kw_lag_3         316968 non-null  float64            
+ 33  generacion_eolica_kw_lag_4         316968 non-null  float64            
+ 34  consumo_estimado_isla_kw           316968 non-null  float64            
+dtypes: bool(16), datetime64[us, UTC](1), float64(14), str(4)
+memory usage: 78.1 MB
+6_eda_notebook.ipynb: celda 16/105
+6_eda_notebook.ipynb: celda 18/105
+6_eda_notebook.ipynb: celda 20/105
+6_eda_notebook.ipynb: celda 22/105
+6_eda_notebook.ipynb: celda 24/105
+6_eda_notebook.ipynb: celda 26/105
+6_eda_notebook.ipynb: celda 28/105
+Tabla insular: 105,656 instantes; EDA: 63,393 instantes de entrenamiento.
+6_eda_notebook.ipynb: celda 30/105
+6_eda_notebook.ipynb: celda 32/105
+6_eda_notebook.ipynb: celda 34/105
+6_eda_notebook.ipynb: celda 36/105
+6_eda_notebook.ipynb: celda 38/105
+6_eda_notebook.ipynb: celda 40/105
+6_eda_notebook.ipynb: celda 42/105
+Instantes ausentes en entrenamiento: 2,312
+Cobertura del calendario: 96.48%
+6_eda_notebook.ipynb: celda 44/105
+/tmp/ipykernel_16966/3218243324.py:10: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+6_eda_notebook.ipynb: celda 46/105
+6_eda_notebook.ipynb: celda 48/105
+/tmp/ipykernel_16966/3853398763.py:11: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+6_eda_notebook.ipynb: celda 50/105
+/tmp/ipykernel_16966/3176429865.py:12: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+6_eda_notebook.ipynb: celda 52/105
+/tmp/ipykernel_16966/2949590444.py:11: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+6_eda_notebook.ipynb: celda 54/105
+6_eda_notebook.ipynb: celda 56/105
+6_eda_notebook.ipynb: celda 58/105
+Filas de estación imputadas en entrenamiento: 0
+6_eda_notebook.ipynb: celda 60/105
+/tmp/ipykernel_16966/2999166757.py:10: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+6_eda_notebook.ipynb: celda 62/105
+6_eda_notebook.ipynb: celda 64/105
+/tmp/ipykernel_16966/1203708360.py:12: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+6_eda_notebook.ipynb: celda 66/105
+/tmp/ipykernel_16966/1547473782.py:16: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+6_eda_notebook.ipynb: celda 68/105
+6_eda_notebook.ipynb: celda 70/105
+/tmp/ipykernel_16966/2925870290.py:12: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+6_eda_notebook.ipynb: celda 72/105
+6_eda_notebook.ipynb: celda 74/105
+/tmp/ipykernel_16966/4075167448.py:10: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+6_eda_notebook.ipynb: celda 76/105
+6_eda_notebook.ipynb: celda 78/105
+6_eda_notebook.ipynb: celda 80/105
+6_eda_notebook.ipynb: celda 82/105
+6_eda_notebook.ipynb: celda 84/105
+6_eda_notebook.ipynb: celda 86/105
+6_eda_notebook.ipynb: celda 88/105
+Filas excluidas entre bloques por horizonte: 6
+6_eda_notebook.ipynb: celda 90/105
+6_eda_notebook.ipynb: celda 92/105
+6_eda_notebook.ipynb: celda 94/105
+/tmp/ipykernel_16966/4126276315.py:18: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+Eólica: 63,384 ejemplos completos para este análisis.
+/tmp/ipykernel_16966/4126276315.py:18: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+Consumo: 63,372 ejemplos completos para este análisis.
+6_eda_notebook.ipynb: celda 96/105
+/tmp/ipykernel_16966/3179831775.py:22: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+6_eda_notebook.ipynb: celda 98/105
+Eólica — entradas constantes en entrenamiento: ninguna
+Consumo — entradas constantes en entrenamiento: ninguna
+6_eda_notebook.ipynb: celda 100/105
+6_eda_notebook.ipynb: celda 102/105
+6_eda_notebook.ipynb: celda 104/105

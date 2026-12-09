@@ -1,28 +1,22 @@
-"""Estimación del consumo eléctrico total de Aruba a resolución de 5 minutos.
+"""Simulación causal de demanda, no medición ni validación de demanda real.
 
-La serie es MODELADA, no medida. Combina:
-- Los totales mensuales del CBS/Elmar (Tabla 3.8, 2015-2024), proyectados por
-  regresión lineal al año pedido: fijan la energía de cada mes.
-- Un perfil diario en hora local (UTC-4), distinto en laborables y en fines de
-  semana/festivos de Aruba.
-- El clima medio de la isla: temperatura suavizada (inercia térmica de los
-  edificios), humedad y viento.
-- Ruido AR(1) con memoria, como los residuos de una carga real.
-Por último se calibra la amplitud para que pico/media coincida con la publicada
-por WEB Aruba (172/121 MW, 2026) sin alterar la energía de cada mes.
-
-Basado en `extrapolar_consumo_centrales` de la rama
-`features/igomez_consumo_lags_realistas`, simplificado a un único total insular.
+Perfil y coeficientes fijos a priori, proyección CBS anterior al año simulado,
+meteorología presente/pasada y ruido con semilla fija. No normaliza meses observados
+ni calibra máximos sobre la serie: añadir futuro no modifica el pasado.
 """
+import hashlib
+import json
+from pathlib import Path
+
 import holidays
 import numpy as np
 import pandas as pd
 from scipy import stats
-from scipy.optimize import brentq
 from scipy.signal import lfilter
 
 # Referencias de WEB Aruba (Power Production Figures, 2026): carga media 121 MW, pico 172 MW.
 RATIO_PICO_MEDIA = 172.0 / 121.0
+CONSUMPTION_METHOD = "causal_v2"
 ZONA_HORARIA_ARUBA = "America/Aruba"  # UTC-4, sin horario de verano
 
 # Perfil horario típico de isla caribeña dominada por aire acondicionado (hora LOCAL 0-23):
@@ -63,8 +57,11 @@ def project_monthly_consumption(excel_path, years) -> dict:
 
     projection = {}
     for month, group in history.groupby("month"):
-        fit = stats.linregress(group["year"], group["mwh"])
         for year in years:
+            past = group.loc[group["year"] < year]
+            if past["year"].nunique() < 2:
+                raise ValueError(f"No hay dos años históricos anteriores a {year}, mes {month}.")
+            fit = stats.linregress(past["year"], past["mwh"])
             projection[(int(year), int(month))] = fit.slope * year + fit.intercept
     return projection
 
@@ -97,6 +94,12 @@ def estimate_island_consumption(weather: pd.DataFrame, monthly_mwh: dict,
     columnas de `WEATHER_COLUMNS`, típicamente la media de todas las estaciones.
     """
     weather = weather.sort_values("timestamp").reset_index(drop=True)
+    if weather.empty or weather["timestamp"].isna().any():
+        raise ValueError("Se necesita meteorología con timestamps válidos.")
+    if weather["timestamp"].duplicated().any():
+        raise ValueError("Se requiere una sola fila meteorológica por timestamp.")
+    if not np.isfinite(weather[WEATHER_COLUMNS].to_numpy(dtype=float)).all():
+        raise ValueError("La meteorología debe ser finita y completa.")
     local = weather["timestamp"].dt.tz_convert(ZONA_HORARIA_ARUBA)
     year, month = local.dt.year.to_numpy(), local.dt.month.to_numpy()
 
@@ -107,6 +110,8 @@ def estimate_island_consumption(weather: pd.DataFrame, monthly_mwh: dict,
     # 1. Potencia media de la isla en ese mes (MWh -> kW medios), en calendario local.
     mwh = np.array([monthly_mwh[(y, m)] for y, m in zip(year, month)])
     base_kw = mwh * 1000.0 / (local.dt.days_in_month.to_numpy() * 24.0)
+    if not np.isfinite(base_kw).all() or (base_kw <= 0).any():
+        raise ValueError("Las proyecciones mensuales deben ser finitas y positivas.")
 
     # 2. Perfil diario; los festivos de Aruba se tratan como domingo.
     festivos = holidays.country_holidays("AW", years=sorted(set(year.tolist())))
@@ -129,15 +134,45 @@ def estimate_island_consumption(weather: pd.DataFrame, monthly_mwh: dict,
     noise = 1.0 + _ar1_noise(len(weather), 0.995, 0.03, np.random.default_rng(seed))
     consumption = pd.Series(base_kw * curve * climate * noise, index=weather["timestamp"])
 
-    # 5. El nivel de cada mes lo fija el Excel: el clima y el ruido solo reparten la energía
-    #    dentro del mes. Luego se estira la desviación respecto a esa media para que
-    #    pico/media = RATIO_PICO_MEDIA, sin cambiar la media mensual.
-    month_key = pd.Series(year * 100 + month, index=consumption.index)
-    month_mean = pd.Series(base_kw, index=consumption.index)
-    consumption = consumption / consumption.groupby(month_key).transform("mean") * month_mean
-    deviation = consumption - month_mean
-    target_peak = RATIO_PICO_MEDIA * consumption.mean()
-    k = brentq(lambda k: (month_mean + k * deviation).max() - target_peak, 0.0, 20.0)
-    calibrated = month_mean + k * deviation
+    # No ajustar a la media ni al máximo realizados: ambas operaciones consultarían futuro.
+    # CBS fija un nivel de referencia, no garantiza la integral de esta simulación.
+    return consumption.clip(lower=0).round(2).rename("consumo_estimado_isla_kw")
 
-    return calibrated.round(2).rename("consumo_estimado_isla_kw")
+
+def write_consumption_metadata(csv_path) -> None:
+    """Identifica el método y el CSV exacto; impide confundir derivados retrospectivos."""
+    path = Path(csv_path)
+    metadata = {
+        "method": CONSUMPTION_METHOD,
+        "csv_sha256": _sha256(path),
+        "seed": 42,
+        "measured": False,
+        "monthly_normalization": False,
+        "whole_series_peak_calibration": False,
+        "evaluation": "simulación; requiere nueva evaluación independiente",
+    }
+    path.with_suffix(".metadata.json").write_text(
+        json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+
+def validate_consumption_metadata(csv_path) -> dict:
+    """No entrenar/evaluar inadvertidamente con el CSV de la metodología anterior."""
+    path = Path(csv_path)
+    manifest = path.with_suffix(".metadata.json")
+    if not manifest.exists():
+        raise ValueError("Falta trazabilidad causal del consumo. Regenera los pasos 0–5 "
+                         "con python scripts/run_data_pipeline.py --data-only.")
+    metadata = json.loads(manifest.read_text(encoding="utf-8"))
+    if metadata.get("method") != CONSUMPTION_METHOD or metadata.get("csv_sha256") != _sha256(path):
+        raise ValueError("El consumo no corresponde al método causal y CSV registrados; "
+                         "regenera los pasos 0–5 con --data-only.")
+    return metadata
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()

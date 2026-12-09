@@ -1,131 +1,90 @@
-"""Modelos a t+15 min (T9) y su evaluación (T10).
+"""Catálogo de modelos a t+15 min (T9) y su evaluación (T10).
+
+Dónde está cada modelo:
+- `baselines.py`: persistencia, naive estacional, media de train y media por hora.
+- `gradient_boosting.py`: candidato Gradient Boosting, con `DeltaRegressor`.
+- este archivo: `build_models` (qué modelos se comparan), métricas, validación temporal y
+  alertas.
 
 Todos siguen la interfaz de scikit-learn y reciben la tabla completa de
 `energy_dispatch.features.t15.build_dataset`; cada modelo elige sus columnas. Así se
 comparan con las mismas particiones y las mismas métricas (EntrenamientoML.pdf, §12.5).
 
-Orden (docs/METODOLOGIA.md §8): baselines -> Ridge -> Gradient Boosting. Si el modelo de
-ML no gana a la persistencia, algo va mal.
+Orden (docs/METODOLOGIA.md §5): baselines -> Ridge -> Gradient Boosting. Si un modelo
+complejo no mejora la referencia, no se presupone que deba ser el elegido.
 """
+from time import perf_counter
+
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator, RegressorMixin, clone
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.base import clone
+from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.metrics import r2_score
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from energy_dispatch.evaluation.metrics import bias, mae, mape, rmse
 from energy_dispatch.features.t15 import ANCHOR, TARGET, TARGET_HOUR
-from energy_dispatch.features.wind import wind_kmh_to_power_kw
+from energy_dispatch.features.wind import (
+    WIND_CRITICAL_KMH,
+    WIND_CUT_OUT_KMH,
+    WIND_MODERATE_KMH,
+    wind_kmh_to_power_kw,
+)
+from energy_dispatch.models.baselines import HourlyMeanBaseline, SignalBaseline, TrainMeanBaseline
+from energy_dispatch.models.gradient_boosting import DeltaRegressor, make_gradient_boosting
 
-# Umbrales de alerta eólica del paso 3 (scripts/run_data_pipeline.py): el viento al que la
-# curva V90 da el 15 % (crítico) y el 40 % (moderado) de la capacidad, y el cut-out.
-WIND_CRITICAL_KMH = 22.24
-WIND_MODERATE_KMH = 31.45
-WIND_CUT_OUT_KMH = 90.0
 # docs/umbrales-seguridad-aruba.md: > 30.3 °C dispara el aire acondicionado (alerta moderada).
 HOT_TEMPERATURE_C = 30.3
 
 
-class SignalBaseline(RegressorMixin, BaseEstimator):
-    """Copia una columna ya conocida en t. No aprende nada.
+# Rejilla de `alpha` para Ridge (PDF §12.7-12.8): Gradient Boosting se ajusta con 72
+# configuraciones, así que Ridge también se ajusta para que la comparación sea justa.
+# El rango es amplio a propósito: con 6 valores (0.01-1000) el óptimo cayó en un extremo
+# (1000 en viento, 0.01 en demanda), señal de que el mejor valor podía estar fuera.
+# En demanda el MAE es prácticamente igual de 1e-4 a 1e-2: casi no necesita regularización.
+RIDGE_ALPHAS = [1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0, 1e3, 1e4, 1e5]
+NOISE_COLUMN = "ruido_irrelevante"
+# Variables categóricas sin orden numérico (PDF §5.1-5.2): el lunes no es "menor" que el
+# domingo. Ridge las recibe en one-hot; Gradient Boosting las usa tal cual (los árboles
+# solo cortan por umbrales y no suponen distancias, PDF §5.5).
+CATEGORICAL_FEATURES = ["day_of_week"]
 
-    - Persistencia (`now`): "dentro de 15 min, lo mismo que ahora".
-    - Naive estacional (`same_time_yesterday`): "lo mismo que ayer a esa hora". Si ayer no
-      hay dato (primer día, huecos) cae a la persistencia.
+
+def make_ridge(features: list[str], alpha: float = 1.0) -> DeltaRegressor:
+    """Ridge sobre incrementos con preprocesado por tipo de columna (PDF §11.3).
+
+    - Numéricas: imputación por mediana y estandarización.
+    - Categóricas (`CATEGORICAL_FEATURES`): imputación por la más frecuente y one-hot.
+      `handle_unknown="ignore"`: una categoría no vista en entrenamiento queda a ceros.
+
+    Todo va DENTRO del pipeline, así se ajusta solo con los datos de cada `fit`
+    (PDF §9.7 y §11.5).
     """
-
-    def __init__(self, column: str = ANCHOR):
-        self.column = column
-
-    def fit(self, X, y=None):  # pylint: disable=unused-argument
-        self.is_fitted_ = True
-        return self
-
-    def predict(self, X):
-        return X[self.column].fillna(X[ANCHOR]).to_numpy(dtype=float)
-
-
-class TrainMeanBaseline(RegressorMixin, BaseEstimator):
-    """Media del objetivo en entrenamiento (DummyRegressor del PDF, §12.2)."""
-
-    def fit(self, X, y):  # pylint: disable=unused-argument
-        self.mean_ = float(np.mean(y))
-        return self
-
-    def predict(self, X):
-        return np.full(len(X), self.mean_)
+    categorical = [c for c in features if c in CATEGORICAL_FEATURES]
+    numeric = [c for c in features if c not in CATEGORICAL_FEATURES]
+    transformers = [("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()),
+                     numeric)]
+    if categorical:
+        transformers.append(("cat", make_pipeline(
+            SimpleImputer(strategy="most_frequent"),
+            OneHotEncoder(handle_unknown="ignore", sparse_output=False)), categorical))
+    ridge = make_pipeline(ColumnTransformer(transformers), Ridge(alpha=alpha))
+    return DeltaRegressor(ridge, features)
 
 
-class HourlyMeanBaseline(RegressorMixin, BaseEstimator):
-    """Media del objetivo en entrenamiento para cada hora local del instante objetivo.
-
-    Las medias salen SOLO de `fit`: calcularlas con toda la serie sería una fuga.
-    """
-
-    def __init__(self, hour_column: str = TARGET_HOUR):
-        self.hour_column = hour_column
-
-    def fit(self, X, y):
-        y = pd.Series(np.asarray(y), index=X.index)
-        self.hourly_mean_ = y.groupby(X[self.hour_column]).mean()
-        self.global_mean_ = float(y.mean())
-        return self
-
-    def predict(self, X):
-        return X[self.hour_column].map(self.hourly_mean_).fillna(self.global_mean_).to_numpy()
-
-
-class DeltaRegressor(RegressorMixin, BaseEstimator):
-    """Aprende el CAMBIO en 15 min (objetivo - valor actual) y lo suma al valor actual.
-
-    A 15 min vista el valor actual explica casi todo; lo que hay que aprender es la
-    variación. Además los árboles no extrapolan: si el consumo de test supera el máximo de
-    train, un árbol que predice niveles se queda clavado en ese máximo, mientras que uno
-    que predice incrementos no.
-    """
-
-    def __init__(self, estimator=None, features=None, anchor: str = ANCHOR):
-        self.estimator = estimator
-        self.features = features
-        self.anchor = anchor
-
-    def fit(self, X, y):
-        delta = np.asarray(y, dtype=float) - X[self.anchor].to_numpy(dtype=float)
-        self.estimator_ = clone(self.estimator).fit(X[list(self.features)], delta)
-        return self
-
-    def predict(self, X):
-        delta = self.estimator_.predict(X[list(self.features)])
-        return X[self.anchor].to_numpy(dtype=float) + delta
-
-
-def make_gradient_boosting(features: list[str], **params) -> DeltaRegressor:
-    """HistGradientBoostingRegressor (PDF §12.5): rápido y acepta NaN sin imputar.
-
-    `early_stopping=False`: su parada temprana separa una validación ALEATORIA dentro de
-    train, que en una serie temporal mezcla pasado y futuro.
-    """
-    defaults = {"max_iter": 300, "learning_rate": 0.05, "max_leaf_nodes": 31,
-                "min_samples_leaf": 100, "loss": "squared_error"}
-    gb = HistGradientBoostingRegressor(**{**defaults, **params}, early_stopping=False,
-                                       random_state=42)
-    return DeltaRegressor(gb, features)
-
-
-def build_models(features: list[str], gb_params: dict | None = None) -> dict:
-    """Modelos a comparar. Imputación y escalado van DENTRO del pipeline de Ridge, así se
-    ajustan solo con los datos de cada `fit` (PDF §9.7 y §11.5)."""
-    ridge = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=1.0))
+def build_models(features: list[str], gb_params: dict | None = None,
+                 ridge_alpha: float = 1.0) -> dict:
+    """Modelos a comparar, todos con la misma interfaz y las mismas columnas de entrada."""
     return {
         "persistencia": SignalBaseline(ANCHOR),
         "naive_estacional": SignalBaseline("same_time_yesterday"),
         "media_train": TrainMeanBaseline(),
         "media_por_hora": HourlyMeanBaseline(),
-        "ridge": DeltaRegressor(ridge, features),
+        "ridge": make_ridge(features, ridge_alpha),
         "gradient_boosting": make_gradient_boosting(features, **(gb_params or {})),
     }
 
@@ -143,16 +102,20 @@ def regression_metrics(y_true, y_pred, problem: str) -> dict:
     Para el viento se añade además el MAE en km/h (lo que predice el modelo).
     """
     yt, yp = to_output(y_true, problem), to_output(y_pred, problem)
+    if len(yt) == 0:
+        names = ["mae_kw", "rmse_kw", "r2", "sesgo_kw",
+                 "mae_kmh" if problem == "wind" else "mape_pct"]
+        return dict.fromkeys(names, np.nan)
     out = {
-        "mae_kw": mean_absolute_error(yt, yp),
-        "rmse_kw": float(np.sqrt(mean_squared_error(yt, yp))),
-        "r2": r2_score(yt, yp),
-        "sesgo_kw": float(np.mean(yp - yt)),
+        "mae_kw": mae(yt, yp),
+        "rmse_kw": rmse(yt, yp),
+        "r2": r2_score(yt, yp) if len(yt) >= 2 else np.nan,
+        "sesgo_kw": bias(yt, yp),
     }
     if problem == "wind":
-        out["mae_kmh"] = mean_absolute_error(np.asarray(y_true), np.asarray(y_pred))
+        out["mae_kmh"] = mae(np.asarray(y_true), np.asarray(y_pred))
     else:
-        out["mape_pct"] = float(np.mean(np.abs((yt - yp) / yt)) * 100)
+        out["mape_pct"] = mape(yt, yp)
     return out
 
 
@@ -170,17 +133,68 @@ def temporal_cv(models: dict, dev: pd.DataFrame, problem: str, n_splits: int = 5
     for fold, (tr, va) in enumerate(splitter.split(dev)):
         train, valid = dev.iloc[tr], dev.iloc[va]
         for name, model in models.items():
+            start = perf_counter()
             fitted = clone(model).fit(train, train[TARGET])
-            metrics = regression_metrics(valid[TARGET], fitted.predict(valid), problem)
+            fit_seconds = perf_counter() - start
+            start = perf_counter()
+            prediction = fitted.predict(valid)
+            predict_seconds = perf_counter() - start
+            metrics = regression_metrics(valid[TARGET], prediction, problem)
             rows.append({"modelo": name, "fold": fold, "n_train": len(train),
-                         "n_valid": len(valid), "valid_desde": valid.index[0],
-                         "valid_hasta": valid.index[-1], **metrics})
+                          "n_valid": len(valid), "valid_desde": valid.index[0],
+                          "valid_hasta": valid.index[-1], "fit_seconds": fit_seconds,
+                          "predict_seconds": predict_seconds, **metrics})
     return pd.DataFrame(rows)
+
+
+def tune_ridge(dev: pd.DataFrame, problem: str, features: list[str], n_splits: int = 5,
+               gap: int = 3, alphas=RIDGE_ALPHAS) -> pd.DataFrame:
+    """Prueba cada `alpha` con la misma validación temporal que Gradient Boosting (solo
+    desarrollo). Devuelve una fila por `alpha`, ordenada de mejor a peor MAE."""
+    rows = []
+    for alpha in alphas:
+        cv = temporal_cv({"ridge": make_ridge(features, alpha)}, dev, problem,
+                         n_splits=n_splits, gap=gap)
+        rows.append({"alpha": alpha, **summarize_cv(cv).iloc[0].to_dict()})
+    return pd.DataFrame(rows).sort_values("mae_kw_mean").reset_index(drop=True)
+
+
+def feature_ablation(dev: pd.DataFrame, problem: str, groups: dict[str, list[str]],
+                     gb_params: dict | None = None, n_splits: int = 5, gap: int = 3,
+                     seed: int = 0) -> pd.DataFrame:
+    """Gradient Boosting con y sin cada grupo de variables (PDF §8 y §14.2).
+
+    Variantes, todas con los hiperparámetros elegidos y las mismas particiones:
+    - `todas`: el modelo de referencia.
+    - `sin_<grupo>`: quitando un grupo entero.
+    - `solo_historia_senal`: solo el pasado de la propia señal.
+    - `todas_mas_ruido`: añade una columna de ruido aleatorio, el equivalente a la variable
+      irrelevante del PDF (`tipo_pelicula_cine`). Si empeora, el modelo sobreajusta ruido.
+
+    Solo usa desarrollo: elegir variables con la prueba sería una fuga por selección (§9.6).
+    """
+    all_features = [c for cols in groups.values() for c in cols]
+    rng = np.random.default_rng(seed)
+    dev = dev.assign(**{NOISE_COLUMN: rng.normal(size=len(dev))})
+    variants = {"todas": all_features}
+    for name, cols in groups.items():
+        variants[f"sin_{name}"] = [c for c in all_features if c not in cols]
+    variants["solo_historia_senal"] = list(groups["historia_senal"])
+    variants["todas_mas_ruido"] = [*all_features, NOISE_COLUMN]
+
+    models = {name: make_gradient_boosting(cols, **(gb_params or {}))
+              for name, cols in variants.items()}
+    cv = temporal_cv(models, dev, problem, n_splits=n_splits, gap=gap)
+    summary = summarize_cv(cv).rename_axis("variante")
+    summary.insert(0, "n_variables", pd.Series({k: len(v) for k, v in variants.items()}))
+    reference = summary.loc["todas", "mae_kw_mean"]
+    summary.insert(1, "delta_mae_kw", summary["mae_kw_mean"] - reference)
+    return summary
 
 
 def summarize_cv(cv: pd.DataFrame, primary: str = "mae_kw") -> pd.DataFrame:
     """Media ± desviación de cada métrica por modelo, ordenado por la métrica principal."""
-    metrics = [c for c in cv.columns if c.endswith(("_kw", "_kmh", "_pct")) or c == "r2"]
+    metrics = [c for c in cv.columns if c.endswith(("_kw", "_kmh", "_pct", "_seconds")) or c == "r2"]
     summary = cv.groupby("modelo")[metrics].agg(["mean", "std"])
     summary.columns = [f"{m}_{s}" for m, s in summary.columns]
     return summary.sort_values(f"{primary}_mean")

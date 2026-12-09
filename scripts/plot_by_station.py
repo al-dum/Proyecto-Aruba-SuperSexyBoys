@@ -8,9 +8,11 @@ import numpy as np
 import pandas as pd
 
 
+# [REVISIÓN 2026-12-09] Corregida la columna por defecto: `consumo_kw` no existe en ningún paso
+# del pipeline; la columna de consumo es `consumo_estimado_isla_kw` (paso 5).
 def plot_consumption_by_station(
     data_path: str | Path,
-    value_column: str = "consumo_kw",
+    value_column: str = "consumo_estimado_isla_kw",
     aggregation: str = "1h",
 ) -> None:
     """Create one subplot per station using the average value per time interval."""
@@ -69,8 +71,8 @@ if __name__ == "__main__":
     parser.add_argument("data_path", help="Path to the JSON or CSV dataset")
     parser.add_argument(
         "--column",
-        default="consumo_kw",
-        help="Numeric column to plot (default: consumo_kw)",
+        default="consumo_estimado_isla_kw",  # [REVISIÓN 2026-12-09] antes "consumo_kw"
+        help="Numeric column to plot (default: consumo_estimado_isla_kw)",
     )
     parser.add_argument(
         "--aggregation",

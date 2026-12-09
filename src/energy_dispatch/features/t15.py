@@ -8,7 +8,7 @@ Todo se construye sobre una rejilla regular de 5 min: así `shift(k)` significa
 exactamente "hace k x 5 min" y un hueco queda como NaN en vez de juntar dos lecturas
 separadas por horas (EntrenamientoML.pdf, §9.6 y §10.9).
 
-Dos problemas, ambos a t+15 (notebooks/5_eda_notebook.ipynb):
+Dos problemas, ambos a t+15 (notebooks/6_eda_notebook.ipynb):
 - "wind": viento en el parque Vader Piet (km/h). La generación se obtiene después con la
   curva de potencia (`wind_kmh_to_power_kw`): se predice lo incierto (el viento) y no se
   obliga al modelo a reaprender una curva conocida (docs/MODELO_GRADIENT_BOOSTING.md).
@@ -75,97 +75,56 @@ def instant_table(readings: pd.DataFrame, stations: pd.DataFrame) -> pd.DataFram
     return out
 
 
-# [REVISIÓN 2026-12-08] Nuevo: las variables se organizan en GRUPOS para poder comparar
-# conjuntos candidatos (EntrenamientoML.pdf, cap. 8 y §14.2: "comparación de modelos con y sin
-# características irrelevantes"). Antes `feature_columns` devolvía siempre una única lista con
-# todas las columnas (29 en demanda, 34 en viento). `build_dataset` sigue calculando TODAS:
-# así se pueden comparar y el análisis de calor del notebook 7 sigue teniendo `temperature_c`.
-SIGNAL_FEATURES = [ANCHOR, *(f"lag_{k}" for k in LAGS), "diff_15min", "diff_1h",
-                   *(f"{stat}_{k}" for k in ROLLING for stat in ("mean", "std")),
-                   "same_time_yesterday"]
-CALENDAR_FEATURES = ["hour_sin", "hour_cos", "day_of_week", "day_off"]
-METEO_FEATURES = [*METEO, "wind_dir_sin", "wind_dir_cos", "temperature_ewm_2h",
-                  "temperature_diff_1h"]
-STATION_FEATURES = [*(f"wind_kmh_station_{i}" for i in range(N_STATIONS)),
-                    *(f"wind_kmh_station_{i}_diff_15min" for i in range(N_STATIONS))]
+def feature_columns(problem: str) -> list[str]:
+    """Columnas de entrada del modelo. Nunca incluye el objetivo ni su instante."""
+    cols = [ANCHOR, *(f"lag_{k}" for k in LAGS), "diff_15min", "diff_1h",
+            *(f"{stat}_{k}" for k in ROLLING for stat in ("mean", "std")),
+            "same_time_yesterday",
+            *METEO, "wind_dir_sin", "wind_dir_cos", "temperature_ewm_2h",
+            "temperature_diff_1h",
+            "hour_sin", "hour_cos", "day_of_week", "day_off"]
+    if problem == "wind":
+        cols += [f"wind_kmh_station_{i}" for i in range(N_STATIONS)]
+        cols += [f"wind_kmh_station_{i}_diff_15min" for i in range(N_STATIONS)]
+    elif problem == "demand":
+        cols += ["park_wind_kmh"]
+    else:
+        raise ValueError(f"Problema desconocido: {problem}")
+    return cols
 
 
 def feature_groups(problem: str) -> dict[str, list[str]]:
-    """[REVISIÓN 2026-12-08] Nuevo. Grupos de variables disponibles para cada problema.
+    """Columnas de `feature_columns(problem)` agrupadas por su origen (PDF §8 y §14.2).
 
-    - "senal": la propia serie (valor actual, retardos, incrementos, ventanas móviles, ayer).
-    - "calendario": hora (seno/coseno), día de la semana y día libre del instante objetivo.
-    - "meteo": meteorología actual promediada por distancia.
-    - "exogenas": viento de cada estación (problema "wind") o viento del parque ("demand").
+    Sirve para el estudio de ablación: quitar un grupo entero y medir cuánto empeora.
     """
+    groups = {
+        "historia_senal": [ANCHOR, *(f"lag_{k}" for k in LAGS), "diff_15min", "diff_1h",
+                           *(f"{stat}_{k}" for k in ROLLING for stat in ("mean", "std")),
+                           "same_time_yesterday"],
+        "meteorologia": [*METEO, "wind_dir_sin", "wind_dir_cos", "temperature_ewm_2h",
+                         "temperature_diff_1h"],
+        "calendario": ["hour_sin", "hour_cos", "day_of_week", "day_off"],
+    }
     if problem == "wind":
-        exogenous = STATION_FEATURES
+        groups["estaciones"] = [f"wind_kmh_station_{i}{suffix}" for suffix in ("", "_diff_15min")
+                                for i in range(N_STATIONS)]
     elif problem == "demand":
-        exogenous = ["park_wind_kmh"]
+        groups["viento_parque"] = ["park_wind_kmh"]
     else:
         raise ValueError(f"Problema desconocido: {problem}")
-    return {"senal": list(SIGNAL_FEATURES), "calendario": list(CALENDAR_FEATURES),
-            "meteo": list(METEO_FEATURES), "exogenas": list(exogenous)}
-
-
-# [REVISIÓN 2026-12-08] Nuevo: grupos que usa cada modelo. Se fijan aquí, uno por problema,
-# en vez de dejar que el notebook 7 los elija en cada ejecución.
-# - Por qué por problema: en la validación cruzada de desarrollo (notebook 7, sección 4.2) la
-#   demanda mejora con el calendario (639 frente a 719 kW), mientras que en el viento la señal
-#   sola y señal + calendario empatan (80.7 frente a 79.9 kW, diferencia menor que la
-#   desviación entre folds). Meteorología y exógenas empeoran las dos (viento 84.5, demanda
-#   646 kW).
-# - Por qué fijos: con la regla automática (el conjunto más pequeño a menos de un 1 % del
-#   mejor), el viento quedaba a 0.008 kW del límite y la elección cambiaba según la versión de
-#   las librerías. Fijarlos hace el resultado estable. El notebook sigue mostrando la
-#   comparación y avisa si el conjunto fijado se aleja más de un 1 % del mejor.
-# - Viento = señal: es el conjunto con el que se entrenó el .pkl y se documentaron las cifras.
-# Para volver a un único conjunto común: DEFAULT_GROUPS = {"wind": ("senal", "calendario"),
-# "demand": ("senal", "calendario")}.
-DEFAULT_GROUPS = {"wind": ("senal",), "demand": ("senal", "calendario")}
-
-
-def feature_columns(problem: str, groups=None) -> list[str]:
-    """Columnas de entrada del modelo. Nunca incluye el objetivo ni su instante.
-
-    [REVISIÓN 2026-12-08] Cambiado dos veces:
-    - Antes no tenía `groups` y devolvía siempre todas las variables (señal + meteorología +
-      exógenas + calendario).
-    - Ahora, sin `groups`, devuelve el conjunto fijado para ese problema en `DEFAULT_GROUPS`:
-      viento = señal (16 columnas); demanda = señal + calendario (20 columnas).
-    El conjunto anterior a la revisión se obtiene con
-    `feature_columns(problem, ("senal", "calendario", "meteo", "exogenas"))`.
-    """
-    available = feature_groups(problem)  # valida `problem` antes de buscar su conjunto
-    if groups is None:
-        groups = DEFAULT_GROUPS[problem]  # [REVISIÓN 2026-12-08] conjunto por problema
-    unknown = set(groups) - set(available)
-    if unknown:
-        raise ValueError(f"Grupos desconocidos: {sorted(unknown)}")
-    return [col for group in groups for col in available[group]]
-
-
-def candidate_feature_sets(problem: str) -> dict[str, list[str]]:
-    """[REVISIÓN 2026-12-08] Nuevo. Conjuntos que se comparan en la selección de variables.
-
-    Van de menor a mayor. Es la secuencia que dejó planeada el EDA (notebook 5, sección 14):
-    señal actual sola; señal; señal + calendario; y todo.
-    """
-    return {
-        "solo_valor_actual": [ANCHOR],
-        "senal": feature_columns(problem, ("senal",)),
-        "senal_calendario": feature_columns(problem, ("senal", "calendario")),
-        "todas": feature_columns(problem, ("senal", "calendario", "meteo", "exogenas")),
-    }
+    assert sorted(c for cols in groups.values() for c in cols) == sorted(feature_columns(problem))
+    return groups
 
 
 def build_dataset(instants: pd.DataFrame, problem: str,
-                  horizon: pd.Timedelta = HORIZON) -> pd.DataFrame:
+                  horizon: pd.Timedelta = HORIZON, require_target: bool = True) -> pd.DataFrame:
     """Variables en t (solo pasado) y objetivo en t + horizonte, una fila por instante.
 
     `instants` debe venir de `instant_table` (rejilla regular). Se descartan las filas sin
     valor actual o sin objetivo; los NaN de los retardos se dejan como NaN (no se inventan
-    datos) y los gestiona cada modelo.
+    datos) y los gestiona cada modelo. Con `require_target=False` (inferencia) no se exige
+    objetivo, así que la última fila —sin futuro— también se conserva.
     """
     if not (instants.index.to_series().diff().dropna() == FREQ).all():
         raise ValueError("La tabla debe estar en una rejilla regular de 5 min (instant_table).")
@@ -219,7 +178,11 @@ def build_dataset(instants: pd.DataFrame, problem: str,
 
     X[TARGET] = s.shift(-steps)
     X[TARGET_TIME] = target_time
-    return X[X[ANCHOR].notna() & X[TARGET].notna()].copy()
+
+    keep = X[ANCHOR].notna()
+    if require_target:
+        keep &= X[TARGET].notna()
+    return X[keep].copy()
 
 
 def temporal_split(data: pd.DataFrame, test_fraction: float = 0.2):

@@ -1,23 +1,32 @@
-"""Pipeline de datos meteorológicos de Aruba (notebooks 0 a 4 y consumo insular estimado)"""
+"""Pipeline de datos de Aruba: pasos 0 a 5 (notebooks 0 a 5), EDA (6) y entrenamiento (7)."""
+import argparse
 import json
 import os
 import sys
+
 import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from energy_dispatch.data.consumption import (  # noqa: E402  pylint: disable=wrong-import-position
-    WEATHER_COLUMNS, estimate_island_consumption, project_monthly_consumption,
+from energy_dispatch.data.cleaning import clean_measurements
+from energy_dispatch.data.consumption import (
+    WEATHER_COLUMNS,
+    estimate_island_consumption,
+    project_monthly_consumption,
+    write_consumption_metadata,
 )
-from energy_dispatch.features.build import add_lag_features  # noqa: E402  pylint: disable=wrong-import-position
-# [REVISIÓN 2026-12-08] Se vuelve a importar wind.py: el paso 4 usa la MISMA función de viento
-# y curva de potencia que los modelos (features/t15.py, notebook 6). Antes estaba copiada aquí.
-from energy_dispatch.features.wind import (  # noqa: E402  pylint: disable=wrong-import-position
-    park_wind_kmh, wind_kmh_to_power_kw,
+from energy_dispatch.features.build import add_lag_features
+from energy_dispatch.features.wind import (
+    CUT_OUT_MS,
+    N_TURBINES,
+    TURBINE_RATED_POWER_KW,
+    WIND_CUT_OUT_KMH,
+    park_wind_kmh,
+    wind_kmh_for_power_share,
+    wind_kmh_to_power_kw,
 )
-
 
 RAW_DIR = os.path.join(ROOT, "data/raw")
 PROCESSED_DIR = os.path.join(ROOT, "data/processed")
@@ -51,6 +60,10 @@ CONSUMPTION_EXCEL_PATH = os.path.join(
 CONSUMPTION_DIR = os.path.join(PROCESSED_DIR, "5_island_consumption")
 CONSUMPTION_CSV_PATH = os.path.join(CONSUMPTION_DIR, "aruba_readings_with_consumption.csv")
 CONSUMPTION_JSON_PATH = os.path.join(CONSUMPTION_DIR, "aruba_readings_with_consumption.json")
+
+# Notebooks que se ejecutan al final, en este orden (los 0-5 son los pasos de arriba).
+NOTEBOOKS_DIR = os.path.join(ROOT, "notebooks")
+NOTEBOOKS = ["6_eda_notebook.ipynb", "7_train_t15.ipynb"]
 
 # Paso 0: limpieza
 ID_COLUMNS = ["id", "station_id", "timestamp"]
@@ -86,19 +99,8 @@ TARGET_LON = -69.89153669806423
 EARTH_RADIUS_M = 6371000.0
 N_NEAREST_STATIONS = 3
 
-# Pasos 3 y 4: parque Vader Piet (Vestas V90-3.0 MW)
-N_TURBINES = 10
-TURBINE_RATED_POWER_KW = 3000.0
+# Paso 3: capacidad del parque Vader Piet (la curva V90 vive en features/wind.py)
 WIND_CAPACITY_KW = N_TURBINES * TURBINE_RATED_POWER_KW
-CUT_IN_MS = 4.0
-RATED_WIND_MS = 15.0
-CUT_OUT_MS = 25.0
-
-# Curva V90-3.0 MW digitalizada del folleto, a densidad estándar.
-V90_WIND_MS = np.array([4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0,
-                        10.5, 11.0, 11.5, 12.0, 12.5, 13.0, 13.5, 14.0, 14.5, 15.0])
-V90_POWER_KW = np.array([97, 160, 233, 317, 414, 516, 641, 780, 944, 1115, 1296, 1478,
-                         1668, 1862, 2061, 2254, 2447, 2606, 2732, 2843, 2928, 2984, 3000])
 
 LAGS = range(1, 5)
 
@@ -126,75 +128,20 @@ def step_0_clean_readings() -> pd.DataFrame:
     print(f"Duplicados exactos eliminados: {duplicates_removed:,}")
     print(f"Filas tras deduplicar: {len(df):,}")
 
-    # Rangos imposibles -> NaN.
-    df = df.sort_values(["station_id", "timestamp"]).reset_index(drop=True)
-    invalid_range = pd.DataFrame(False, index=df.index, columns=NUMERIC_COLUMNS)
-    for column, (lower, upper) in VALID_RANGES.items():
-        invalid_range[column] = ~df[column].between(lower, upper) & df[column].notna()
-        df.loc[invalid_range[column], column] = np.nan
-
-    df["interval_since_previous"] = df.groupby("station_id")["timestamp"].diff()
-    df["gap_after_previous"] = df["interval_since_previous"].gt(EXPECTED_INTERVAL)
-    df["irregular_interval"] = (
-        df["interval_since_previous"].notna()
-        & df["interval_since_previous"].ne(EXPECTED_INTERVAL)
+    clean_df, measurement_report = clean_measurements(
+        df, NUMERIC_COLUMNS, VALID_RANGES, MAX_CHANGE_PER_INTERVAL, EXPECTED_INTERVAL
     )
-
-    # Imputación solo de ausencias aisladas entre dos lecturas válidas a 5 min.
-    imputed_values = 0
-    imputed_cell = pd.DataFrame(False, index=df.index, columns=NUMERIC_COLUMNS)
-    next_timestamp = df.groupby("station_id")["timestamp"].shift(-1)
-    for column in NUMERIC_COLUMNS:
-        previous_value = df.groupby("station_id")[column].shift()
-        next_value = df.groupby("station_id")[column].shift(-1)
-        isolated_missing = (
-            df[column].isna()
-            & previous_value.notna()
-            & next_value.notna()
-            & df["interval_since_previous"].eq(EXPECTED_INTERVAL)
-            & next_timestamp.sub(df["timestamp"]).eq(EXPECTED_INTERVAL)
-        )
-        df.loc[isolated_missing, column] = (
-            previous_value.loc[isolated_missing] + next_value.loc[isolated_missing]
-        ) / 2
-        imputed_cell.loc[isolated_missing, column] = True
-        imputed_values += int(isolated_missing.sum())
-
-    # Anomalías auditables: se marcan, no se eliminan.
-    for column, max_change in MAX_CHANGE_PER_INTERVAL.items():
-        change = df.groupby("station_id")[column].diff().abs()
-        df[f"anomalous_jump_{column}"] = (
-            df["interval_since_previous"].eq(EXPECTED_INTERVAL) & change.gt(max_change)
-        )
-    for column in ["temperature_c", "humidity_pct", "pressure_hpa", "visibility_km"]:
-        df[f"suspicious_zero_{column}"] = df[column].eq(0)
-
-    anomaly_columns = [c for c in df if c.startswith(("anomalous_jump_", "suspicious_zero_"))]
-    df["has_anomaly_flag"] = df[anomaly_columns].any(axis=1)
-    df["was_imputed"] = imputed_cell.any(axis=1)
-    unresolved_missing = df[NUMERIC_COLUMNS].isna().any(axis=1)
-    rows_removed_incomplete = int(unresolved_missing.sum())
-    clean_df = df.loc[~unresolved_missing].copy()
-
-    print(f"Mediciones fuera de rango: {int(invalid_range.to_numpy().sum()):,}")
-    print(f"Valores imputados: {imputed_values:,}")
-    print(f"Filas eliminadas por valores incompletos: {rows_removed_incomplete:,}")
-    print(f'Filas con una anomalía marcada: {clean_df["has_anomaly_flag"].sum():,}')
 
     os.makedirs(CLEANING_DIR, exist_ok=True)
     clean_df.to_csv(CLEAN_CSV_PATH, index=False)
     clean_df.to_json(CLEAN_JSON_PATH, orient="records", date_format="iso")
 
     report = {
-        "input_rows": int(len(raw_df)),
+        "input_rows": len(raw_df),
         "rows_without_valid_key": int(len(raw_df) - len(df) - duplicates_removed),
         "exact_duplicates_removed": duplicates_removed,
-        "invalid_measurements": int(invalid_range.to_numpy().sum()),
-        "isolated_values_imputed": imputed_values,
-        "rows_removed_with_unresolved_missing_values": rows_removed_incomplete,
-        "network_gaps_detected": int(df["gap_after_previous"].sum()),
-        "rows_with_anomaly_flag": int(clean_df["has_anomaly_flag"].sum()),
-        "output_rows": int(len(clean_df)),
+        **measurement_report,
+        "output_rows": len(clean_df),
     }
     with open(CLEAN_REPORT_PATH, "w", encoding="utf-8") as report_file:
         json.dump(report, report_file, indent=2)
@@ -252,16 +199,12 @@ def step_3_security_thresholds() -> pd.DataFrame:
 
     threshold_40_pct = WIND_CAPACITY_KW * 0.40
     threshold_15_pct = WIND_CAPACITY_KW * 0.15
-    critical_wind_ms = np.interp(threshold_15_pct / N_TURBINES, V90_POWER_KW, V90_WIND_MS)
-    moderate_wind_ms = np.interp(threshold_40_pct / N_TURBINES, V90_POWER_KW, V90_WIND_MS)
-    wind_critical_kmh = critical_wind_ms * 3.6
-    wind_moderate_kmh = moderate_wind_ms * 3.6
-    wind_cut_out_kmh = CUT_OUT_MS * 3.6
+    wind_critical_kmh = wind_kmh_for_power_share(0.15)
+    wind_moderate_kmh = wind_kmh_for_power_share(0.40)
+    wind_cut_out_kmh = WIND_CUT_OUT_KMH
 
-    print(f"15% de capacidad: {threshold_15_pct:,.0f} kW -> {critical_wind_ms:.2f} m/s "
-          f"-> {wind_critical_kmh:.1f} km/h")
-    print(f"40% de capacidad: {threshold_40_pct:,.0f} kW -> {moderate_wind_ms:.2f} m/s "
-          f"-> {wind_moderate_kmh:.1f} km/h")
+    print(f"15% de capacidad: {threshold_15_pct:,.0f} kW -> {wind_critical_kmh:.1f} km/h")
+    print(f"40% de capacidad: {threshold_40_pct:,.0f} kW -> {wind_moderate_kmh:.1f} km/h")
     print(f"Cut-out V90: {CUT_OUT_MS:.0f} m/s -> {wind_cut_out_kmh:.1f} km/h")
 
     if "wind_power_kw" in df.columns:
@@ -306,18 +249,12 @@ def step_4_eolic_lag_features() -> pd.DataFrame:
         raise ValueError("Las lecturas no corresponden a las estaciones seleccionadas. "
                          "Ejecuta de nuevo los pasos 2 y 3.")
 
-    # [REVISIÓN 2026-12-08] Cambiado: antes se recalculaban aquí la media ponderada (IDW) y la
-    # curva V90, copiadas de features/wind.py. Problemas de la copia:
-    #   1. Si a una estación le faltaba el viento, su peso seguía contando en el denominador y
-    #      el viento del parque salía más bajo (p. ej. 15 km/h en vez de 27 km/h).
-    #   2. Dos copias de la curva pueden divergir: la generación del pipeline dejaría de ser
-    #      la misma con la que se evalúan los modelos.
-    # Con los datos actuales (sin valores ausentes) el resultado es idéntico al anterior.
-    # Viento en el parque: media ponderada por inverso de la distancia (ignora estaciones sin
-    # dato en ese instante). Curva simplificada Vestas V90-3.0 MW: 10 turbinas y 10 % de
-    # pérdidas, sin corrección de altura (docs/umbrales-seguridad-aruba.md).
-    wind_at_park = park_wind_kmh(df, nearby_stations)  # [REVISIÓN 2026-12-08]
-    generation = pd.Series(wind_kmh_to_power_kw(wind_at_park),  # [REVISIÓN 2026-12-08]
+    # Viento en el parque (media ponderada por inverso de la distancia) y curva V90-3.0 MW
+    # (features/wind.py): 10 turbinas y 10 % de pérdidas. Sin corrección de altura: el viento de las
+    # estaciones se usa directamente (docs/umbrales-seguridad-aruba.md). La lógica vive en
+    # energy_dispatch.features.wind para que el modelo use exactamente la misma conversión.
+    wind_at_park = park_wind_kmh(df, nearby_stations)
+    generation = pd.Series(wind_kmh_to_power_kw(wind_at_park),
                            index=wind_at_park.index, name="generacion_eolica_kw")
     df = df.merge(generation, left_on="timestamp", right_index=True,
                   how="left", validate="many_to_one")
@@ -375,16 +312,37 @@ def step_5_island_consumption() -> pd.DataFrame:
     df.to_csv(CONSUMPTION_CSV_PATH, index=False)
     df.to_json(CONSUMPTION_JSON_PATH, orient="records", indent=2,
                force_ascii=False, date_format="iso")
+    write_consumption_metadata(CONSUMPTION_CSV_PATH)
     return df
 
 
-def main() -> None:
+def run_notebooks(names: list[str]) -> None:
+    """Ejecuta los notebooks en orden desde su carpeta. Los originales no se reescriben:
+    los efectos (CSV, PNG, modelos) quedan en disco; las salidas de celdas se descartan."""
+    import nbformat  # pylint: disable=import-outside-toplevel
+    from nbclient import NotebookClient  # pylint: disable=import-outside-toplevel
+
+    for name in names:
+        print(f"\n=== Notebook: {name} ===")
+        nb = nbformat.read(os.path.join(NOTEBOOKS_DIR, name), as_version=4)
+        NotebookClient(nb, timeout=None,
+                       resources={"metadata": {"path": NOTEBOOKS_DIR}}).execute()
+        print(f"{name}: ejecutado")
+
+
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-only", action="store_true",
+                        help="Regenera 0–5 sin ejecutar EDA ni reentrenar modelos.")
+    args = parser.parse_args(argv)
     step_0_clean_readings()
     step_1_filter_stations()
     step_2_filter_readings()
     step_3_security_thresholds()
     step_4_eolic_lag_features()
     step_5_island_consumption()
+    if not args.data_only:
+        run_notebooks(NOTEBOOKS)
     print(f"\nPipeline completado. Tabla para el modelo: {CONSUMPTION_CSV_PATH}")
 
 

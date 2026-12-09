@@ -1,0 +1,7 @@
+hora_local,estacion,wind_speed_kmh,viento_limpio_kmh,humidity_pct,pressure_hpa
+2026-07-12 17:55:00-04:00,San Nicolaas,22.1,22.1,71.8,1014.2
+2026-07-12 18:00:00-04:00,San Nicolaas,21.0,21.0,71.7,1014.3
+2026-07-12 17:55:00-04:00,Savaneta,44.8,44.8,92.6,999.5
+2026-07-12 18:00:00-04:00,Savaneta,20.9,20.9,71.7,1014.2
+2026-07-12 17:55:00-04:00,Arikok National Park,24.0,24.0,72.5,1014.2
+2026-07-12 18:00:00-04:00,Arikok National Park,26.5,26.5,71.6,1014.2

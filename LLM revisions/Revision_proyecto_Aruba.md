@@ -294,3 +294,56 @@ cp "$B/Revision_proyecto_Aruba.md" "LLM revisions/"
 ```
 
 Esa copia es del estado anterior a esta parte, así que también deshace la restauración del cronómetro. Para revertir solo los conjuntos fijos y conservar el cronómetro, basta con copiar `t15.py`, `test_t15.py` y `RESULTADOS_T9_T10.md`, y en el notebook volver a ejecutar o restaurar solo la celda de la sección 4.2.
+
+---
+
+## Parte 5: sincronización con main (2026-12-09)
+
+### Por qué
+
+Al comparar con GitHub, la rama local iba 16 commits por detrás de `main`. Desde el 26 de noviembre se fusionaron `predict.py` (PR #11–#13) y una refactorización grande del t+15 (PR #14): un notebook por paso, ablación y selección de variables (`models/selection.py`), Ridge ajustado con one-hot, VIF, gráfico de comparación, consumo causal y un conjunto de datos unas cuatro veces mayor. Las Partes 1 a 4 se hicieron sobre la base antigua.
+
+Una fusión de prueba directa daba conflictos en 20 archivos y, sobre todo, un choque lógico sin conflicto de texto: `features/t15.py` quedaba con dos funciones `feature_groups` que se llamaban entre sí (recursión infinita). Con eso fallaban 15 tests de `main` y otros 4 daban error.
+
+### Qué se hizo
+
+1. **Commit `cab885e`** en `features/al-dum_gradient-boosting`: guarda el estado local completo, Partes 1 a 4 incluidas, para no perder nada.
+2. **`main` actualizado** con `git pull` hasta `eca0b38` (Merge PR #14).
+3. **Fusión de `main` en la rama**, tomando el contenido de `main` en todos sus archivos y conservando solo lo que no existe en `main`.
+
+### Qué se conserva de la rama (lo nuevo respecto a main)
+
+| Archivo | Motivo |
+|---|---|
+| `scripts/correlation_analysis.py` | Análisis de correlación (Pearson/Spearman, por estación, con el objetivo del parque y con adelanto). No existe en `main`; es compatible con su código |
+| `scripts/plot_by_station.py` | Gráfico por estación. Se corrigió su columna por defecto: `consumo_kw` no existe, la real es `consumo_estimado_isla_kw` (marcado `[REVISIÓN 2026-12-09]`) |
+| `LLM revisions/Revision_proyecto_Aruba.md` | Este registro |
+
+### Qué no se aplica, y por qué
+
+| Cambio de la rama | Motivo |
+|---|---|
+| Selección de variables propia (`DEFAULT_GROUPS`, sección 4.2, tests) | `main` tiene una selección más completa que además elige el algoritmo, con más datos y otras conclusiones. Combinarlas rompe `t15.py` |
+| Notebook `7_entrenamiento_t15_gradient_boosting.ipynb` | Duplica `7_train_t15.ipynb` de `main` |
+| Paso 4 del pipeline con `wind.py` | `main` ya lo hace así |
+| `config.yaml`, `models/train.py`, `metrics.py` | En `main` están correctos y en uso: el config tiene columnas válidas y `train.py` lo usa `scripts/train_wind_model.py` |
+| Modelo de viento a varios horizontes movido al notebook 6 (y borrado del script, `forecast.py` y `test_forecast.py`) | No es un cambio de esta revisión y `main` conserva ese flujo con sus tests. El número 6 lo ocupa ahora el EDA. Si se quiere, va en un PR aparte |
+| `docs/RESULTADOS_T9_T10.md` con «Solución del aviso» | Sus cifras salen de los datos locales antiguos; `main` tiene su propio documento con sus resultados |
+| Informes de correlación (`reports/correlation_*.csv`) e informes de selección (`*_seleccion_variables.csv`) | Calculados con los datos locales antiguos. Se regeneran con `scripts/correlation_analysis.py` cuando estén los datos de `main` |
+
+Todo lo no aplicado sigue en el historial, en el commit `cab885e`. Para recuperar un archivo: `git checkout cab885e -- <ruta>`.
+
+### Emojis y tiempos de ejecución en main
+
+`main` no tiene emojis. Tampoco indica cuánto tarda una celda en minutos; solo dice «puede tardar» en el notebook 7 y en `docs/METODOLOGIA.md`, sin cifra, y se dejó así.
+
+### Comprobación
+
+- Los 73 tests de `main` pasan en la rama.
+- `scripts/correlation_analysis.py --help` y `scripts/plot_by_station.py --help` arrancan con el código de `main`.
+
+### Pendiente
+
+- **Datos:** el pipeline de `main` lee `data/raw/readings/aruba_readings_20260924.json`, que no está en la carpeta local (solo `aruba_lecturas.json`). Hay que conseguirlo para regenerar `data/processed/` y ejecutar los notebooks de `main`.
+- Los `.pkl` de `models/` locales son de la versión antigua (`models/` no se versiona). Los de `main` se llaman `t15_<señal>.pkl` y salen del notebook `7_train_t15.ipynb`.
+- La rama no se ha subido a GitHub.

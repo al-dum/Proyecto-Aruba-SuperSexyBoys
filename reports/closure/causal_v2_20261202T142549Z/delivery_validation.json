@@ -1,0 +1,26 @@
+{
+  "run_id": "causal_v2_20261202T142549Z",
+  "archive": "models/delivery/causal_v2_20261202T142549Z.tar.gz",
+  "archive_sha256": "c618e79a0e97b902dc2b83c0e9b7c9906a02c6a2c595fac89cb403e46184a206",
+  "bytes": 1436541,
+  "files": 80,
+  "extracted_hashes_verified": true,
+  "package_source_import_verified": true,
+  "isolated_cli_inference": {
+    "wind": {
+      "timestamp": "2026-09-17T21:55:00+00:00",
+      "target_time": "2026-09-17T22:10:00+00:00",
+      "problem": "wind",
+      "prediction_kw": 4074.5642847801637,
+      "wind_kmh": 22.28345938192189,
+      "alert": "MODERATE"
+    },
+    "demand": {
+      "timestamp": "2026-09-17T21:55:00+00:00",
+      "target_time": "2026-09-17T22:10:00+00:00",
+      "problem": "demand",
+      "prediction_kw": 142177.3761784994
+    }
+  },
+  "evaluation_status": "historical_reassessment_not_independent"
+}
