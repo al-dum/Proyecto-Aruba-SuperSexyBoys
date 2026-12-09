@@ -12,6 +12,8 @@ from energy_dispatch.data.consumption import (  # noqa: E402  pylint: disable=wr
     WEATHER_COLUMNS, estimate_island_consumption, project_monthly_consumption,
 )
 from energy_dispatch.features.build import add_lag_features  # noqa: E402  pylint: disable=wrong-import-position
+# [REVISIÓN 2026-12-08] Se vuelve a importar wind.py: el paso 4 usa la MISMA función de viento
+# y curva de potencia que los modelos (features/t15.py, notebook 6). Antes estaba copiada aquí.
 from energy_dispatch.features.wind import (  # noqa: E402  pylint: disable=wrong-import-position
     park_wind_kmh, wind_kmh_to_power_kw,
 )
@@ -304,12 +306,18 @@ def step_4_eolic_lag_features() -> pd.DataFrame:
         raise ValueError("Las lecturas no corresponden a las estaciones seleccionadas. "
                          "Ejecuta de nuevo los pasos 2 y 3.")
 
-    # Viento en el parque (media ponderada por inverso de la distancia) y curva simplificada
-    # V90-3.0 MW: 10 turbinas y 10 % de pérdidas. Sin corrección de altura: el viento de las
-    # estaciones se usa directamente (docs/umbrales-seguridad-aruba.md). La lógica vive en
-    # energy_dispatch.features.wind para que el modelo use exactamente la misma conversión.
-    wind_at_park = park_wind_kmh(df, nearby_stations)
-    generation = pd.Series(wind_kmh_to_power_kw(wind_at_park),
+    # [REVISIÓN 2026-12-08] Cambiado: antes se recalculaban aquí la media ponderada (IDW) y la
+    # curva V90, copiadas de features/wind.py. Problemas de la copia:
+    #   1. Si a una estación le faltaba el viento, su peso seguía contando en el denominador y
+    #      el viento del parque salía más bajo (p. ej. 15 km/h en vez de 27 km/h).
+    #   2. Dos copias de la curva pueden divergir: la generación del pipeline dejaría de ser
+    #      la misma con la que se evalúan los modelos.
+    # Con los datos actuales (sin valores ausentes) el resultado es idéntico al anterior.
+    # Viento en el parque: media ponderada por inverso de la distancia (ignora estaciones sin
+    # dato en ese instante). Curva simplificada Vestas V90-3.0 MW: 10 turbinas y 10 % de
+    # pérdidas, sin corrección de altura (docs/umbrales-seguridad-aruba.md).
+    wind_at_park = park_wind_kmh(df, nearby_stations)  # [REVISIÓN 2026-12-08]
+    generation = pd.Series(wind_kmh_to_power_kw(wind_at_park),  # [REVISIÓN 2026-12-08]
                            index=wind_at_park.index, name="generacion_eolica_kw")
     df = df.merge(generation, left_on="timestamp", right_index=True,
                   how="left", validate="many_to_one")

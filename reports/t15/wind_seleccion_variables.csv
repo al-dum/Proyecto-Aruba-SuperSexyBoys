@@ -1,0 +1,5 @@
+modelo,mae_kw_mean,mae_kw_std,n_variables,fijado,dentro_tolerancia
+senal_calendario,79.93708939092187,6.496094921059196,20,True,True
+senal,80.72798792884639,5.676445683277797,16,False,True
+todas,84.50018384890475,4.94481426682787,34,False,False
+solo_valor_actual,118.56717963316456,5.598951199576745,1,False,False

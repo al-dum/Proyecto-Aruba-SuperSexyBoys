@@ -5,6 +5,7 @@ import pytest
 
 from energy_dispatch.features.t15 import (
     ANCHOR, METEO, TARGET, TARGET_TIME, build_dataset, feature_columns, temporal_split,
+    candidate_feature_sets,  # [REVISIÓN 2026-12-08] nuevo import
 )
 from energy_dispatch.models.t15 import DeltaRegressor, HourlyMeanBaseline, wind_alert
 
@@ -32,7 +33,10 @@ def test_features_do_not_change_when_the_future_changes(problem):
 
     a = build_dataset(instants, problem)
     b = build_dataset(altered, problem)
-    features = feature_columns(problem)
+    # [REVISIÓN 2026-12-08] Cambiado: antes se comprobaba solo `feature_columns(problem)`. Ahora
+    # ese conjunto es más pequeño, pero en el notebook 7 se comparan TODOS los candidatos, así
+    # que todos deben estar libres de fuga. "todas" contiene a los demás.
+    features = candidate_feature_sets(problem)["todas"]
     past = a.index <= cut
     pd.testing.assert_frame_equal(a.loc[past, features], b.loc[past, features])
     # El objetivo sí cambia, pero solo en las filas cuyo objetivo cae después del corte.
@@ -81,3 +85,31 @@ def test_delta_regressor_adds_predicted_change_to_current_value():
 
 def test_wind_alert_thresholds():
     assert list(wind_alert([10, 25, 40, 95])) == ["CRITICAL", "MODERATE", "NORMAL", "CRITICAL"]
+
+
+# [REVISIÓN 2026-12-08] Nuevos tests de los grupos de variables.
+# [REVISIÓN 2026-12-08] Cambiado: antes comprobaba señal + calendario para los dos problemas.
+# Ahora cada problema tiene su conjunto fijado en DEFAULT_GROUPS.
+@pytest.mark.parametrize("problem, expected", [("wind", "senal"), ("demand", "senal_calendario")])
+def test_default_features_per_problem(problem, expected):
+    """Viento: señal; demanda: señal + calendario. Ninguno usa meteo, exógenas ni el objetivo."""
+    sets = candidate_feature_sets(problem)
+    assert feature_columns(problem) == sets[expected]
+    excluded = {"temperature_c", "park_wind_kmh", "wind_kmh_station_0"}
+    assert not excluded & set(feature_columns(problem))
+    assert TARGET not in sets["todas"] and TARGET_TIME not in sets["todas"]
+
+
+@pytest.mark.parametrize("problem", ["wind", "demand"])
+def test_candidate_sets_are_nested_and_exist_in_the_dataset(problem):
+    """Cada candidato contiene al anterior y todas sus columnas las crea build_dataset."""
+    sets = list(candidate_feature_sets(problem).values())
+    for smaller, larger in zip(sets, sets[1:]):
+        assert set(smaller) < set(larger)
+    data = build_dataset(make_instants(), problem)
+    assert set(sets[-1]) <= set(data.columns)
+
+
+def test_unknown_group_is_rejected():
+    with pytest.raises(ValueError):
+        feature_columns("wind", ("senal", "inventado"))

@@ -8,11 +8,22 @@ Entrenamiento, comparación, evaluación y exportación de los modelos de pronó
 
 Se siguen los capítulos 9–13 de `docs/EntrenamientoML.pdf` y `docs/METODOLOGIA.md` §7–9.
 
+<!-- [REVISIÓN 2026-12-08] Aviso añadido -->
+> **Revisión 2026-12-08: cifras pendientes de actualizar.** Se añadió la selección de variables
+> (notebook 7, sección 4.2) y el modelo pasa a usar solo **señal + calendario** (20 variables en
+> vez de 29–34). Las tablas de abajo son de la versión anterior, con todas las variables. Al volver
+> a ejecutar el notebook 7 se regeneran `reports/t15/` y los `.pkl`; entonces hay que copiar aquí
+> las cifras nuevas. En la validación cruzada de la selección, el conjunto reducido fue mejor:
+> viento 80 frente a 86 kW, demanda 640 frente a 646 kW (con hiperparámetros provisionales).
+
+<!-- [REVISIÓN 2026-12-08] Línea añadida: enlace a la solución del aviso -->
+La solución del aviso, con las cifras de la nueva ejecución, está en la sección [Solución del aviso](#solución-del-aviso) al final de este documento.
+
 ## Cómo reproducirlo
 
 1. `python scripts/run_data_pipeline.py` (el paso 5 necesita el Excel del CBS en `data/external/`).
-2. Ejecutar todas las celdas de `notebooks/7_entrenamiento_t15_gradient_boosting.ipynb`
-   (unos 10 minutos; la búsqueda de hiperparámetros tarda ~4 min por señal).
+<!-- [REVISIÓN 2026-12-08] Eliminada la mención al tiempo de ejecución del notebook -->
+2. Ejecutar todas las celdas de `notebooks/7_entrenamiento_t15_gradient_boosting.ipynb`.
 3. `pytest tests/test_t15.py` para las comprobaciones de no-fuga.
 
 | Fichero | Qué hace |
@@ -24,11 +35,17 @@ Se siguen los capítulos 9–13 de `docs/EntrenamientoML.pdf` y `docs/METODOLOGI
 
 ## Planteamiento
 
-- **Cada fila es un instante de emisión t.** Variables: valor actual, retardos (5 min–2 h),
-  incrementos, medias y desviaciones móviles hacia atrás (30 min, 1 h, 3 h), valor de ayer a
-  la hora del objetivo, meteorología actual (media ponderada por distancia), viento de cada
-  estación y calendario del instante objetivo (hora en seno/coseno, día de la semana,
-  festivos de Aruba).
+<!-- [REVISIÓN 2026-12-08] Cambiado: antes la lista incluía meteorología y viento de cada estación como entradas del modelo. -->
+<!-- [REVISIÓN 2026-12-08] Corregido tras la ejecución: el viento usa solo la señal (16 variables), la demanda señal + calendario (20). -->
+- **Cada fila es un instante de emisión t.** Variables de la señal: valor actual, retardos
+  (5 min–2 h), incrementos, medias y desviaciones móviles hacia atrás (30 min, 1 h, 3 h) y valor
+  de ayer a la hora del objetivo. Variables de calendario del instante objetivo: hora en
+  seno/coseno, día de la semana y festivos de Aruba. El modelo de **viento** usa solo la señal
+  (16 variables); el de **demanda**, señal + calendario (20 variables).
+- **Selección de variables** (notebook 7, sección 4.2): se comparan con validación cruzada
+  cuatro conjuntos (solo el valor actual; señal; señal + calendario; todo). La meteorología
+  actual y el viento de cada estación no mejoran a 15 min y se quedan fuera. `build_dataset`
+  los sigue calculando para la comparación y para el análisis de calor.
 - **Viento:** se predice el viento del parque (km/h) y la generación se obtiene con la curva
   V90 (`wind_kmh_to_power_kw`), como en `docs/MODELO_GRADIENT_BOOSTING.md`. Las métricas se
   dan en kW de generación, que es lo que se entrega al despacho.
@@ -168,3 +185,131 @@ bundle["versions"]           # Python 3.14, scikit-learn 1.9.1, pandas 3.1.1, nu
 - **A 15 min el viento casi no cambia** (la persistencia falla 0.17 km/h de media). La ventaja
   de cualquier modelo es pequeña en términos absolutos; donde Gradient Boosting aporta de
   verdad es a partir de 30 min–1 h.
+
+<!-- [REVISIÓN 2026-12-08] Sección nueva: cifras de la ejecución del notebook 7 tras la selección de variables -->
+## Solución del aviso
+
+Cifras de la ejecución del notebook 7 del 8 de diciembre de 2026, con la selección de variables
+de la sección 4.2. Sustituyen a las tablas anteriores de este documento, que se conservan como
+referencia de la versión con todas las variables. Mismo split, mismos folds y misma prueba.
+
+### Selección de variables (validación cruzada, MAE en kW)
+
+<!-- [REVISIÓN 2026-12-08] Cambiado: los conjuntos pasan de elegirse en cada ejecución a fijarse por señal -->
+Configuración provisional de Gradient Boosting (`PARAMS_SELECCION`). En esta ejecución el
+conjunto se eligió con una regla automática (el más pequeño a menos de un 1 % del mejor).
+Después se fijó un conjunto por señal en `DEFAULT_GROUPS` (`features/t15.py`), el mismo que
+salió aquí, y el notebook pasó a comprobarlo en vez de elegirlo (ver el último punto).
+
+| Conjunto | Variables (viento / demanda) | Viento | Demanda |
+|---|---:|---:|---:|
+| Solo valor actual | 1 / 1 | 118.6 ± 5.6 | 1 282.0 ± 54.7 |
+| Señal | 16 / 16 | **80.7 ± 5.7** (fijado) | 719.1 ± 31.1 |
+| Señal + calendario | 20 / 20 | 79.9 ± 6.5 | **639.3 ± 14.9** (fijado) |
+| Todas | 34 / 29 | 84.5 ± 4.9 | 646.1 ± 15.6 |
+
+- **Viento:** señal y señal + calendario quedan prácticamente empatados (diferencia de 0.8 kW,
+  menor que la desviación entre folds). La regla elige el conjunto más pequeño, la señal sola. El
+  margen frente al límite del 1 % es de 0.008 kW: la elección es frágil y con otra versión de las
+  librerías puede salir señal + calendario. En la práctica ambos son equivalentes.
+- **Demanda:** el calendario sí aporta (719 frente a 639 kW). La meteorología y el viento del
+  parque no (646 kW).
+- En las dos señales, el conjunto con todas las variables es peor que el elegido.
+<!-- [REVISIÓN 2026-12-08] Punto añadido -->
+- **Conjuntos fijados.** Como la elección del viento dependía de 0.008 kW, los conjuntos se
+  fijaron en el código: viento = señal y demanda = señal + calendario. Son los que usan los
+  `.pkl` y las cifras de esta sección. La sección 4.2 del notebook ya no elige: muestra la
+  comparación y avisa si el conjunto fijado supera en más de un 1 % al mejor. En el viento ese
+  aviso puede aparecer en alguna ejecución sin indicar un problema real, porque los dos
+  conjuntos empatan dentro de la variación entre folds.
+
+### Hiperparámetros elegidos
+
+| | Viento | Demanda |
+|---|---|---|
+| `learning_rate` | 0.03 | 0.03 |
+| `max_iter` | 500 | 200 |
+| `max_leaf_nodes` | 15 | 15 |
+| `min_samples_leaf` | 50 | 200 |
+| `loss` | absolute_error | absolute_error |
+
+Peor configuración: 100.2 kW en viento y 702.1 kW en demanda. En demanda, `squared_error` queda
+casi empatada con `absolute_error` (635.6 frente a 635.2 kW).
+
+### Comparación en validación cruzada (MAE en kW, media ± desviación de 5 folds)
+
+| Modelo | Viento → generación | Demanda |
+|---|---:|---:|
+| **Gradient Boosting** | **79.4 ± 5.4** | **635.2 ± 16.7** |
+| Ridge | 89.0 ± 5.6 | 739.9 ± 29.3 |
+| Persistencia | 118.0 ± 5.5 | 1 280.4 ± 48.7 |
+| Media por hora | 502.3 ± 62.0 | 7 269.0 ± 2 211.4 |
+| Naive estacional (ayer) | 684.0 ± 118.1 | 5 795.8 ± 990.7 |
+| Media de entrenamiento | 1 347.1 ± 33.5 | 15 425.1 ± 1 399.3 |
+
+### Métricas en prueba (12–30 de junio)
+
+| Modelo | Viento: MAE kW | RMSE kW | R² | Demanda: MAE kW | RMSE kW | MAPE | R² |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Gradient Boosting** | **72.3** | **125.0** | 0.993 | **624** | **787** | **0.52 %** | 0.998 |
+| Ridge | 79.3 | 131.4 | 0.992 | 722 | 915 | 0.60 % | 0.997 |
+| Persistencia | 104.3 | 157.2 | 0.988 | 1 299 | 1 622 | 1.08 % | 0.991 |
+
+### Por horizonte (MAE en kW, prueba)
+
+| Horizonte | Viento: GB | Ridge | Persistencia | Demanda: GB | Ridge | Persistencia |
+|---|---:|---:|---:|---:|---:|---:|
+| 5 min | 40 | 42 | 47 | 357 | 379 | 523 |
+| **15 min** | **72** | 79 | 104 | **624** | 722 | 1 299 |
+| 30 min | 111 | 130 | 190 | 900 | 1 152 | 2 441 |
+| 1 h | 171 | 223 | 355 | 1 291 | 1 946 | 4 697 |
+
+### Cerca de los umbrales de seguridad (T2)
+
+**Viento:**
+
+| Modelo | Acierto de alerta | Críticas detectadas | Falsas alarmas críticas | Críticas no avisadas | MAE kW a ±2 km/h de un umbral |
+|---|---:|---:|---:|---:|---:|
+| **Gradient Boosting** | **98.0 %** | **97.9 %** | 71 | **32** | **78** |
+| Ridge | 97.5 % | 97.0 % | 87 | 44 | 89 |
+| Persistencia | 97.5 % | 95.7 % | **66** | 64 | 112 |
+
+**Demanda:**
+
+| Modelo | MAE kW en punta (10 %) | MAE kW con calor |
+|---|---:|---:|
+| **Gradient Boosting** | **760** | **645** |
+| Ridge | 978 | 773 |
+| Persistencia | 1 611 | 1 684 |
+
+En las dos señales la hora con más error sigue siendo las 18 h locales (Gradient Boosting: 246 kW
+en viento y 839 kW en demanda), y Gradient Boosting sigue siendo el modelo que menos falla en
+esa hora.
+
+### Qué cambia respecto a la versión con todas las variables
+
+| | Antes (todas las variables) | Ahora (variables seleccionadas) |
+|---|---:|---:|
+| Viento, GB, MAE prueba 15 min | 79.0 kW | **72.3 kW** (−8.5 %) |
+| Viento, Ridge, MAE prueba 15 min | 76.6 kW | 79.3 kW |
+| Viento, GB, críticas no avisadas | 47 | **32** |
+| Viento, GB, MAE prueba a 1 h | **151 kW** | 171 kW |
+| Demanda, GB, MAE prueba 15 min | 625 kW | 624 kW |
+| Demanda, GB, MAE prueba a 1 h | 1 295 kW | 1 291 kW |
+| Variables del modelo (viento / demanda) | 34 / 29 | 16 / 20 |
+
+- **Viento a 15 min:** desaparece el empate con Ridge. Gradient Boosting pasa a ser el mejor
+  también en prueba (72 frente a 79 kW) y además deja sin avisar menos alertas críticas que Ridge
+  (32 frente a 44). Los dos matices de la elección anterior quedan resueltos.
+- **Demanda:** mismo error con 20 variables en vez de 29. El modelo es más simple sin perder
+  precisión.
+- **Viento a 1 h:** empeora (151 → 171 kW). La selección se hizo para 15 min; a horizontes más
+  largos, el viento de cada estación y el calendario sí aportan información. Si se usa un modelo
+  a 1 h, hay que repetir la selección de variables para ese horizonte en vez de reutilizar la de
+  15 min.
+
+### Elección del modelo final
+
+Se mantiene **Gradient Boosting para las dos señales**, ahora con más claridad en el viento: es
+el mejor en validación cruzada y en prueba, y el que mejor avisa las alertas críticas. Los
+`.pkl` de `models/` corresponden a esta ejecución.

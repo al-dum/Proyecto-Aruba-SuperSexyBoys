@@ -5,9 +5,11 @@ Este documento justifica la elección de **Gradient Boosting**
 generación del parque eólico Vader Piet. También explica cómo se eliminó la fuga de datos
 (*data leakage*) y qué resultados da frente a los modelos de referencia.
 
-- Código: `src/energy_dispatch/features/forecast.py`, `src/energy_dispatch/models/train.py`
-- Entrenamiento: `python scripts/train_wind_model.py --horizons 1 12 72 288`
-- Tests de no-fuga: `tests/test_forecast.py`
+Todo el código, las comprobaciones de no-fuga y los resultados están en el notebook
+`notebooks/6_wind_forecast_gradient_boosting.ipynb`, que justifica cada decisión paso a
+paso. Fuera del notebook solo queda lo compartido con `scripts/correlation_analysis.py`:
+`src/energy_dispatch/features/wind.py` (viento en el parque y curva de potencia) y las rutas
+de datos de `configs/config.yaml`.
 
 ## 1. El problema
 
@@ -79,7 +81,7 @@ entrenar**:
 | 6 | **Preprocesado ajustado con todos los datos** (imputación, escalado, media por hora) | Las estadísticas de test se filtran al modelo | Todo va dentro de un `Pipeline` que se ajusta solo con train, también en cada fold de la validación cruzada |
 | 7 | **Retardos que cruzan huecos** | `shift(k)` deja de significar "hace k × 5 min" | Reindexado a una rejilla regular de 5 min |
 
-Los tests de `tests/test_forecast.py` lo comprueban de forma automática. Por ejemplo:
+La sección 6 del notebook lo comprueba cada vez que se ejecuta. Por ejemplo:
 si se modifican los datos posteriores a un instante *t*, las variables de las filas
 ≤ *t* **no cambian**.
 
@@ -117,8 +119,8 @@ Lectura honesta:
   falta pronósticos meteorológicos numéricos (NWP) como variables de entrada**; es lo que
   más valor añadiría al proyecto.
 - **Hora punta de error**: todos los modelos con lags fallan más alrededor de las 18 h
-  locales, cuando el viento cambia de tendencia. La media por hora acierta ahí. Conviene
-  revisarlo con `reports/wind_model_mae_by_hour.csv`.
+  locales, donde hay un cambio rápido del viento que se repite cada día. La media por hora
+  acierta ahí. Ver la sección 12 del notebook.
 
 ### Ajuste que hizo falta: ráfagas y sobreajuste
 
@@ -134,8 +136,8 @@ casi desapareció.
 1. **NWP como variable de entrada** para el horizonte de 24 h.
 2. **Pérdida cuantílica** (`loss: quantile`, `quantile: 0.3`) para el despacho: se
    prefiere quedarse corto en viento que pasarse.
-3. **Ajuste de hiperparámetros** con `TimeSeriesSplit` (ya integrado en el script como
-   validación cruzada temporal con `gap = horizonte`).
+3. **Ajuste de hiperparámetros** con `TimeSeriesSplit` (ya integrado en la sección 10
+   del notebook como validación cruzada temporal con `gap = horizonte`).
 4. **Un modelo por horizonte** o un único modelo con el horizonte como variable, para
    cubrir toda la ventana de 24 h del despacho.
 5. Recalcular cuando haya **más meses de datos**: con un año completo cambia el balance
