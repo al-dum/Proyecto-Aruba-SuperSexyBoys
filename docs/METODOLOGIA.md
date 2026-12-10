@@ -1,355 +1,229 @@
-# Metodología y estado actual del proyecto
+# Metodología del proyecto
 
-**Cierre experimental, 2 de diciembre de 2026.** Ejecución identificada como
-`causal_v2_20261202T142549Z`: datos regenerados, ocho notebooks ejecutados,
-modelos seleccionados en desarrollo, exportación/recarga e inferencia API/CLI
-verificadas. No es un sistema desplegado ni una validación independiente.
+Documento técnico del prototipo de pronóstico a **t+15 minutos** de la generación eólica
+estimada y del consumo eléctrico de Aruba. Describe qué hace cada etapa, por qué se ha
+decidido así y con qué límites. Las cifras de evaluación están en
+[RESULTADOS_T9_T10.md](RESULTADOS_T9_T10.md); la memoria del proyecto está en
+`.project_documentation/Aruba Memoria - Sprint 2.docx`. Estado a 10 de diciembre de 2026
+(fin del Sprint 2).
 
-Se conservó previamente el benchmark completo del 30-nov en
-`data/interim/experiment_closure/causal_v2_20261202T142549Z/baseline/`.
-Los CSV de los pasos 0–5 y el manifiesto de consumo coinciden por SHA-256 entre
-pipeline y notebooks. **73 tests pasan** antes y después; EDA con 12 figuras.
-Registro: `reports/closure/causal_v2_20261202T142549Z/manifest.json`.
-Los datos originales no se modificaron.
+## 1. Alcance y estado
 
-El protocolo ejecutado usa limpieza causal compartida, consumo `causal_v2` sin
-normalización retrospectiva y selección conjunta de algoritmo/entradas en
-desarrollo. Los notebooks 6–7 rechazan consumo sin manifiesto causal válido.
-Las cifras nuevas están en [RESULTADOS_T9_T10.md](RESULTADOS_T9_T10.md);
-las del diagnóstico `wind_spike_*` siguen siendo históricas.
+Se pronostican dos señales con lecturas cada cinco minutos y un modelo por problema:
 
-## 1. Alcance y estado de implementación
-
-El objetivo implementado es anticipar dos señales **a quince minutos**, con lecturas
-cada cinco minutos y un modelo independiente por problema:
-
-| Problema | Respuesta aprendida | Salida evaluada |
+| Problema | Respuesta que aprende el modelo | Magnitud entregada |
 |---|---|---|
-| `wind` | Viento estimado en el parque Vader Piet, km/h | Generación estimada con la curva V90, kW |
-| `demand` | Consumo modelado de Aruba, kW | Ese mismo consumo, kW |
+| `wind` | Viento estimado en el parque Vader Piet a t+15 (km/h) | Generación estimada con la curva V90 (kW) |
+| `demand` | Consumo simulado de la isla a t+15 (kW) | Ese mismo consumo (kW) |
 
-No disponemos de producción medida del parque ni demanda medida a cinco minutos.
-La meteorología procede del JSON local; su captura o generación original no está
-implementada en este repositorio y sigue pendiente de aclaración.
+No se dispone de producción medida del parque ni de demanda medida cada cinco minutos:
+la generación se estima a partir del viento y el consumo se simula (apartado 3.4).
 
-| Componente | Estado comprobado |
+| Componente | Estado |
 |---|---|
-| Preparación de datos 0–5 | Implementada en notebooks y en `scripts/run_data_pipeline.py` |
-| EDA | Implementado en `notebooks/6_eda_notebook.ipynb`; no exporta datasets ni modelos |
-| Entrenamiento, evaluación y exportación | Implementados en `notebooks/7_train_t15.ipynb` |
-| Inferencia desde Python/CLI | Implementada en `src/energy_dispatch/predict.py` |
-| Auditoría eólica de las 18:00 | Implementada; usa el modelo guardado sin reajustarlo |
-| `main.py` | Carga configuración; todavía contiene un TODO para el flujo completo |
-| Interfaz Streamlit | Pantalla inicial y páginas de predicción/despacho con TODO; sin integración |
-| Despacho | Función básica por orden de mérito, marcada como placeholder; no está conectada al flujo t+15 |
+| Preparación de datos (pasos 0–5) | Implementada en los notebooks 0–5 y en `scripts/run_data_pipeline.py` |
+| Análisis exploratorio (EDA) | `notebooks/6_eda_notebook.ipynb`; no exporta datos ni modelos |
+| Entrenamiento, evaluación y exportación | `notebooks/7_train_t15.ipynb` |
+| Umbrales de seguridad | `src/energy_dispatch/models/thresholds.py` |
+| Inferencia por consola y API | `src/energy_dispatch/predict.py` |
+| Interfaz web (Streamlit) | Esqueleto en `app/`; se desarrolla en el Sprint 3 |
+| Despacho | Función básica por orden de mérito (`dispatch/optimizer.py`), sin conectar al pronóstico |
+| `main.py` | Solo carga la configuración |
 
-Por tanto, el alcance terminado es un **experimento reproducible de preparación,
-pronóstico y evaluación**, no un gemelo digital operativo ni un control de red validado.
+## 2. Notebooks
 
-## 2. Recorrido de los notebooks
+Los notebooks 0–5 usan rutas relativas a `notebooks/`; el script `run_data_pipeline.py`
+ejecuta los mismos pasos desde la raíz y crea las carpetas de salida.
 
-Los notebooks 0–5 usan rutas relativas a `notebooks/`: abrir Jupyter desde esa carpeta
-o configurar allí el directorio de ejecución. Sus carpetas de salida deben existir
-antes de ejecutar las exportaciones manuales. El script las crea automáticamente.
-Los notebooks 6 y 7 también admiten ejecución desde la raíz.
-
-| Notebook | Entrada principal | Trabajo realizado | Salida |
+| Notebook | Entrada | Trabajo | Salida (`data/processed/`) |
 |---|---|---|---|
-| `0_data_cleaning.ipynb` | JSON de lecturas originales | Tipos, deduplicación, rangos, imputación aislada y banderas | CSV/JSON e informe en `data/processed/0_cleaning/` |
-| `1_filter_stations.ipynb` | `data/raw/aruba_stations.json` | Haversine al punto del parque; tres estaciones más cercanas | JSON en `1_station_filtering/` |
-| `2_data_validation.ipynb` | Lecturas limpias y estaciones seleccionadas | Filtrado por identificador y orden temporal | CSV/JSON en `2_data_validation/` |
-| `3_calculate_security_umbrals.ipynb` | Tabla del paso 2 | Etiquetas eólicas actuales y *cut-out* | CSV/JSON en `3_security_thresholds/` |
-| `4_eolic_generation_lag_features.ipynb` | Tabla del paso 3 y distancias | Viento ponderado, curva V90 y cuatro retardos exactos | CSV/JSON en `4_eolic_lag_features/` |
-| `5_island_consumption.ipynb` | Paso 4, todas las estaciones limpias y Excel CBS | Simulación del consumo insular | CSV/JSON en `5_island_consumption/` |
-| `6_eda_notebook.ipynb` | CSV del paso 5 | Calidad, distribuciones, calendario y candidatos t+15 | Tablas y figuras en memoria/salidas del notebook |
-| `7_train_t15.ipynb` | Paso 5 causal; paso 4 si solo viento | CV, ajuste, ablación, selección y prueba | Informes, figuras, `models/t15_*.pkl` seleccionados y `gb_t15_*` benchmarks |
+| `0_data_cleaning` | JSON de lecturas | Tipos, duplicados, rangos físicos, imputación aislada y banderas | `0_cleaning/` e informe de calidad |
+| `1_filter_stations` | `data/raw/aruba_stations.json` | Distancia Haversine al parque; tres estaciones más cercanas | `1_station_filtering/` |
+| `2_data_validation` | Lecturas limpias y estaciones | Filtrado por estación y orden temporal | `2_data_validation/` |
+| `3_calculate_security_umbrals` | Paso 2 | Etiqueta de alerta eólica por lectura (`wind_alert`) | `3_security_thresholds/` |
+| `4_eolic_generation_lag_features` | Paso 3 | Viento del parque, curva V90 y retardos de 5, 10, 15 y 20 min | `4_eolic_lag_features/` |
+| `5_island_consumption` | Paso 4, estaciones limpias y Excel del CBS | Simulación causal del consumo | `5_island_consumption/` |
+| `6_eda_notebook` | CSV del paso 5 | Calidad, distribuciones, perfiles y autocorrelación | Tablas y figuras del notebook |
+| `7_train_t15` | CSV del paso 5 | Validación temporal, selección, prueba, umbrales y exportación | `reports/t15/`, `models/` y `modelo_aruba_energia.pkl` |
 
-El nombre «validación» del notebook 2 no significa que aplique una nueva batería de
-controles físicos: su código **filtra y ordena**. Las comprobaciones de calidad se
-reparten entre el paso 0, el EDA, la construcción del dataset y los tests.
+El notebook 2 se llama «validation» por su origen, pero **filtra y ordena**; los controles
+de calidad están en el paso 0, en la construcción del dataset y en los tests.
 
-## 3. Procedencia, unidades y reglas de preparación
+## 3. Datos y preparación
 
-### 3.1 Datos de entrada y trazabilidad
+### 3.1 Entradas
 
 - Lecturas: `data/raw/readings/aruba_readings_20260924.json`.
 - Estaciones: `data/raw/aruba_stations.json`.
-- Consumo mensual: `data/external/aruba_energy_consumption_2015_2024.xlsx`,
-  archivo externo no versionado.
-- Timestamps de trabajo en UTC; calendario y diagnósticos horarios en
-  `America/Aruba` (UTC−4, sin cambio estacional).
-- La clave de lectura es **estación + timestamp**. La deduplicación exacta del paso 0
-  compara todos los campos salvo `id`; no resuelve automáticamente dos lecturas
-  distintas para una misma clave. El EDA y `instant_table()` detectan esa situación.
-- Nunca se sobrescriben los archivos de `data/raw/`. Sí se sobrescriben los artefactos
-  derivados al repetir los pasos que los exportan.
+- Consumo mensual: `data/external/aruba_energy_consumption_2015_2024.xlsx` (tabla 3.8 del CBS).
+- Marcas temporales en UTC; calendario y perfiles horarios en `America/Aruba` (UTC−4).
+- La clave de una lectura es estación + timestamp. Los ficheros de `data/raw/` nunca se
+  modifican; los derivados se sobrescriben al repetir los pasos.
 
-### 3.2 Limpieza y límites de sus controles
+### 3.2 Limpieza (paso 0)
 
-El paso 0 convierte fechas/números no válidos en ausencias; elimina filas sin clave
-válida; conserva una copia de cada duplicado exacto; invalida medidas fuera de
-rangos conservadores y elimina filas que sigan incompletas.
+La lógica está en `src/energy_dispatch/data/cleaning.py`, compartida por notebook y script:
 
-La limpieza actual comparte `data/cleaning.py` entre notebook y script. Solo copia la
-medida **original válida anterior**, de la misma estación exactamente cinco minutos
-antes; no encadena imputaciones ni consulta futuro. No inventa filas en huecos de red.
-Los saltos de dirección usan el arco mínimo (359° a 1° son 2°), no una resta lineal.
-Los indicadores temporales se recalculan tras retirar filas incompletas.
-`isolated_values_imputed` conserva su nombre histórico por compatibilidad, pero el
-campo `imputation_policy` identifica la nueva regla causal.
+- Se eliminan filas sin clave válida y duplicados exactos (todos los campos salvo `id`).
+- Las medidas fuera de rango físico se invalidan (temperatura 10–45 °C, humedad 0–100 %,
+  viento 0–180 km/h, dirección 0–360°, presión 850–1100 hPa, precipitación 0–150 mm,
+  visibilidad 0–100 km, UV 0–15).
+- Una ausencia aislada solo se imputa con la medida **original válida** de la misma estación
+  cinco minutos antes: no se encadenan imputaciones, no se consulta el futuro y no se crean
+  filas en los huecos.
+- Saltos bruscos, ceros sospechosos y huecos se **marcan, no se borran** (`has_anomaly_flag`,
+  `gap_after_previous`, `irregular_interval`…). Los saltos de dirección usan el arco mínimo.
 
-Los saltos y ceros sospechosos se marcan, no se borran. Las columnas `was_imputed`,
-`has_anomaly_flag`, `gap_after_previous`, `irregular_interval` y las banderas
-específicas permiten revisar qué ocurrió. No equivalen a certificar la fuente.
-El informe conserva recuentos, no un registro celda a celda de todas las eliminaciones.
+Resultado: 1 351 008 lecturas originales, 82 944 duplicados eliminados, 1 268 064 filas
+finales, ninguna imputación, 69 filas con anomalía y 36 transiciones con hueco de red.
 
-En el informe local consultado: **1.351.008 filas originales, 82.944 duplicados
-exactos eliminados, 1.268.064 filas finales, cero imputaciones y 69 filas marcadas
-con anomalía**. `network_gaps_detected = 36` cuenta transiciones por estación:
-no demuestra que haya 36 interrupciones de red independientes.
+### 3.3 Estaciones y curva eólica (pasos 1–4)
 
-### 3.3 Estaciones, curva eólica y alertas
+Se seleccionan San Nicolaas (4 588 m), Savaneta (6 747 m) y Arikok National Park (7 393 m)
+por distancia Haversine al parque. `src/energy_dispatch/features/wind.py` centraliza:
 
-Se seleccionan San Nicolaas, Savaneta y Arikok National Park por distancia Haversine
-al punto `(12.473972584225828, -69.89153669806423)`. La distancia no demuestra por
-sí sola que una estación represente el viento del buje.
+- viento del parque como media ponderada por el inverso de la distancia;
+- curva V90-3.0 MW digitalizada de 23 puntos (folleto de Vestas, `docs/ProductbrochureV90_3_0_UK.pdf`)
+  con interpolación lineal; arranque a 4 m/s y parada desde 25 m/s (90 km/h);
+- diez turbinas de 3 MW (30 MW nominales) y pérdidas fijas del 10 % (27 MW de máximo modelado).
 
-`src/energy_dispatch/features/wind.py` centraliza:
+El viento de estación se usa como viento a la altura del buje, **sin extrapolación vertical**.
+Esta hipótesis subestima el recurso: en el tramo de desarrollo la generación media estimada es
+de unos 5 095 kW (factor de capacidad del 17 %). Los retardos del paso 4 se invalidan si el
+intervalo entre lecturas no es exactamente el esperado.
 
-- Media por inversa de distancia al parque, renormalizada con las estaciones
-  disponibles en cada instante.
-- Curva V90 digitalizada de 23 puntos, con interpolación lineal.
-- Diez turbinas de 3.000 kW: **30.000 kW nominales**.
-- Pérdidas constantes del 10 %: **27.000 kW de máximo modelado**.
-- Arranque a 4 m/s y parada desde 25 m/s (90 km/h); no hay extrapolación de altura.
+### 3.4 Consumo simulado (paso 5)
 
-Los umbrales de velocidad se invierten sobre la curva nominal, antes de pérdidas:
-aproximadamente **22,2 y 31,4 km/h**, correspondientes al 15 % y 40 % nominales.
-Después de pérdidas, esos puntos producen aproximadamente **4.050 y 10.800 kW**,
-no 4.500 y 12.000 kW netos. Si existe `wind_power_kw`, el notebook 3 usa directamente
-4.500/12.000 kW para el déficit; ambas ramas no son equivalentes tras aplicar pérdidas.
-La revisión documenta esta convención, **no la cambia**.
+`src/energy_dispatch/data/consumption.py` genera `consumo_estimado_isla_kw` con el método
+`causal_v2`: energía mensual del CBS (bloques 2021–2024, proyectando cada mes solo con años
+anteriores), perfil diario en hora local con laborables y festivos, temperatura suavizada,
+humedad, viento y ruido AR(1) con semilla fija 42. No normaliza con medias ni máximos
+realizados, de modo que añadir datos futuros no altera el pasado. Un manifiesto
+(`aruba_readings_with_consumption.metadata.json`) registra el método y el SHA-256 del CSV; el EDA
+y el entrenamiento lo verifican. Es una simulación, no demanda medida.
 
-Las alertas del paso 3 pertenecen a cada lectura de estación. Las del pronóstico
-pertenecen al viento previsto del parque. No son órdenes automáticas de despacho ni
-pruebas de suficiencia de generación.
+## 4. Umbrales de seguridad
 
-### 3.4 Consumo simulado
+`src/energy_dispatch/models/thresholds.py` reúne tres familias de criterios. Los estadísticos se
+calculan **solo con el tramo de desarrollo** y viajan dentro del modelo exportado.
 
-`src/energy_dispatch/data/consumption.py` combina energía mensual, perfil diario,
-festivos, temperatura suavizada, humedad, viento y ruido AR(1) con semilla fija.
-Aunque el archivo se titula 2015–2024, el lector actual extrae los bloques
-**2021–2024** (`EXCEL_BLOCK_ROWS`). Cada proyección mensual usa únicamente años
-anteriores al simulado, con al menos dos años históricos. Se asume que esos bloques
-históricos ya estaban publicados al emitir el pronóstico; la fecha de publicación
-real debe verificarse antes de uso operativo.
-
-La meteorología del generador es la media de todas las estaciones limpias
-(12 en los datos actuales), no solo las tres del parque. El resultado se une a la
-tabla del paso 4: un único consumo insular repetido en las filas de cada estación.
-La salida representa **potencia en kW**, no energía mensual en kWh/MWh.
-
-El método `causal_v2` usa perfil y coeficientes fijos, clima presente/pasado y ruido
-con semilla fija. **No normaliza la media mensual realizada ni calibra pico/media
-sobre máximos observados.** CBS fija un nivel de referencia; la integral realizada
-no está forzada a sus totales y el cociente 172/121 es solo contexto histórico.
-Manteniendo el origen y semilla, añadir/cambiar futuro no modifica consumo pasado.
-El simulador no se debe reiniciar sobre cada ventana de 24 h: necesita conservar
-su estado o reconstruir su historia desde el mismo origen.
-
-El paso 5 guarda `aruba_readings_with_consumption.metadata.json`, con método y
-SHA-256 del CSV. EDA y entrenamiento verifican ambos. Las entradas antiguas no se
-etiquetan automáticamente como causales. Sigue siendo simulación, no demanda medida.
-
-## 4. Del EDA al dataset de entrenamiento
-
-El EDA no entrega un archivo que después lea el notebook 7. Ambos reconstruyen sus
-tablas desde el CSV del paso 5 y sirven a fines diferentes:
-
-| Decisión | Notebook 6: exploración | Notebook 7: entrenamiento |
+| Criterio | Definición | Uso |
 |---|---|---|
-| Señal eólica | Generación estimada en kW | Viento del parque en km/h; conversión posterior a kW |
-| Meteorología | Media simple de las tres estaciones | Media ponderada por distancia; viento de cada estación separado |
-| Retardos | Cuatro retardos eólicos y cuatro de consumo | Retardos 5 min–2 h, diferencias, ventanas móviles y ayer a la hora del objetivo |
-| Calendario | Instante actual | Instante objetivo, conocido de antemano |
-| Cortes | 60/20/20 por fechas observadas; exploración solo en el primer 60 % | 80/20 por ejemplos elegibles; CV temporal dentro de desarrollo |
-| Ausencias | Muestras completas para ciertos análisis; no imputación automática | Sin `now` o respuesta se descarta la fila; otros `NaN` se gestionan por modelo |
+| Eólico crítico | Generación < 15 % de 30 MW (4 500 kW); viento previsto < 22,24 km/h o ≥ 90 km/h | Alerta `CRITICAL` |
+| Eólico moderado | Generación < 40 % de 30 MW (12 000 kW); viento previsto < 31,45 km/h | Alerta `MODERATE` |
+| Percentil 15 eólico | 3 549 kW: potencia que el parque supera el 85 % del tiempo | Capacidad renovable garantizada |
+| Pico de demanda | Consumo previsto > percentil 85 (126 750 kW) | Alerta `ALTA_DEMANDA` y mensaje de despacho |
+| Demanda mínima | Consumo previsto < percentil 15 (92 736 kW) | Alerta `BAJA_DEMANDA` (posible exceso renovable) |
+| Déficit | Consumo previsto − capacidad renovable garantizada | Se informa en cada predicción de demanda |
+| Mensaje de consola | Potencia eólica prevista < 500 kW (configurable) o `ALTA_DEMANDA` | `[ALERTA] Despacho Térmico/Solar requerido en 15m`; si no, `[OK] Operación Estable` |
 
-Los retardos del paso 4 se invalidan cuando no corresponden al intervalo exacto y
-se eliminan filas sin los cuatro. El notebook 7 **reconstruye sus propias entradas**
-sobre la rejilla regular; no entrena directamente con esas cuatro columnas.
+Las velocidades de alerta se obtienen invirtiendo la curva nominal antes de pérdidas; tras las
+pérdidas equivalen a unos 4 050 y 10 800 kW netos. Los ejemplos del enunciado (35 000 kW para la
+demanda y 500 kW para la potencia) no discriminan con estas series: el primero se superaría siempre
+y el segundo no se alcanza nunca. Por eso se añaden los percentiles; el de 500 kW se conserva por
+fidelidad al enunciado y es configurable con `--min-power-kw`. El análisis de frecuencias de
+activación está en `reports/t15/umbrales_rf03.csv`. La evaluación de demanda usa además un segmento
+descriptivo de calor (temperatura ≥ 30,3 °C); no es un umbral de control.
 
-### Recuentos de la ejecución causal del 2-dic-2026
+## 5. Del EDA al conjunto de entrenamiento
 
-| Magnitud | Recuento |
+El EDA y el entrenamiento reconstruyen sus tablas desde el CSV del paso 5 con fines distintos:
+
+| Decisión | Notebook 6 (exploración) | Notebook 7 (entrenamiento) |
+|---|---|---|
+| Señal eólica | Generación estimada (kW) | Viento del parque (km/h), convertido después a kW |
+| Meteorología | Media simple de las tres estaciones | Media ponderada por distancia; viento de cada estación por separado |
+| Retardos | Cuatro por señal (5, 10, 15 y 20 min) | 5, 10, 15, 20, 30, 60 y 120 min, diferencias, medias móviles y valor de ayer |
+| Calendario | Instante actual | Instante objetivo (conocido de antemano) |
+| Cortes | 60/20/20 por fechas; solo se explora el 60 % inicial | 80/20 desarrollo/prueba y validación temporal dentro del desarrollo |
+
+`features/t15.py` construye una rejilla regular de cinco minutos, una fila por instante y el
+objetivo exactamente en t + h (h = 5, 10, 15 o 20 min; el principal, 15). Las etiquetas nunca son
+entradas, los huecos no se comprimen y `temporal_split()` purga del desarrollo las filas cuyo
+objetivo cae en la prueba.
+
+| Recuento | Valor |
 |---|---:|
-| Filas del paso 2, tres estaciones | 317.016 |
-| Instantes observados del paso 2 | 105.672 |
-| Filas de los pasos 4 y 5 | 316.968 |
-| Instantes observados de los pasos 4 y 5 | 105.656 |
-| Posiciones de la rejilla regular del entrenamiento, incluidos huecos | 109.988 |
-| Ejemplos elegibles con señal actual y objetivo t+15, por problema | 105.644 |
-| Desarrollo tras purga | 84.512 |
-| Prueba | 21.129 |
-| Ejemplos purgados en el borde desarrollo/prueba | 3 |
+| Instantes observados (pasos 4 y 5) | 105 656 |
+| Posiciones de la rejilla, incluidos huecos | 109 988 |
+| Ejemplos con valor actual y objetivo t+15 | 105 644 |
+| Desarrollo / prueba (por problema) | 84 512 / 21 129 |
 
-El primer timestamp del paso 4 es `2025-09-01 00:20 UTC`; el último,
-`2026-09-17 21:55 UTC`. La prueba se emite desde `2026-07-06 13:00 UTC` hasta
-`2026-09-17 21:40 UTC`. Las respuestas son quince minutos posteriores.
+La prueba va del 6 de julio de 2026, 13:00 UTC, al 17 de septiembre de 2026, 21:40 UTC.
 
-En el EDA actual, la validación empieza el `2026-04-17 03:45 UTC` y la prueba el
-`2026-07-06 13:00 UTC`. Este último corte coincide ahora con entrenamiento,
-pero se obtiene con otra regla; la coincidencia no está garantizada para nuevos datos.
+## 6. Modelos, selección e inferencia
 
-## 5. Entrenamiento, selección y prueba
+**Respuesta del modelo eólico.** Se predice el viento y la potencia se obtiene con la curva
+(`wind_kmh_to_power_kw()`), de modo que la conversión física vive en una sola función. Es una
+decisión de diseño, no un resultado experimental.
 
-### 5.1 Entradas causales y validación temporal
+**Modelos comparados.** Persistencia, valor de ayer a la hora del objetivo, media de
+entrenamiento, media por hora, Ridge y `HistGradientBoostingRegressor`. Ridge y Gradient
+Boosting aprenden el **incremento sobre el valor actual** (`DeltaRegressor`): ajustan
+`señal(t+15) − señal(t)` y suman después `señal(t)`; la persistencia equivale a incremento cero.
+No se han probado Random Forest, ARIMA, redes neuronales, XGBoost ni LightGBM.
 
-`build_dataset()` mantiene una fila por instante y busca la respuesta exactamente
-en `t+15`. `target` y `target_time` no son entradas. Los retardos, diferencias y
-ventanas usan t o el pasado; el calendario futuro se conoce sin observar la respuesta.
+**Validación.** `TimeSeriesSplit(n_splits=5, gap=3)` sobre el desarrollo, con ventana creciente
+y sin barajar: una validación cruzada aleatoria mezclaría información del futuro. Ridge imputa,
+estandariza y codifica el día de la semana dentro de cada partición; Gradient Boosting admite
+ausencias y se usa con `early_stopping=False` para no crear una validación aleatoria interna.
+Se prueban diez valores de `alpha` y 72 configuraciones de Gradient Boosting. La validación
+cruzada reutiliza las ventanas de ajuste y puede ser optimista (no hay validación anidada).
 
-`temporal_split()` purga de desarrollo las filas cuya respuesta alcanza prueba.
-Dentro de desarrollo se usa `TimeSeriesSplit(n_splits=5, gap=3)`, con entrenamiento
-expansivo. El `gap` cuenta **filas**, no minutos: sobre ejemplos originados en una
-rejilla de cinco minutos deja al menos quince minutos excluidos; con huecos puede
-dejar más. Los folds no representan necesariamente igual duración natural.
+**Selección** (`models/selection.py`, fijada antes de mirar la prueba). Se comparan los modelos
+completos y las variantes de ablación por grupos de variables. Entre los candidatos a ≤ 1 % del
+mejor MAE de validación se prefiere el algoritmo más sencillo, después menos entradas, menor MAE
+y menor dispersión. Resultado: Gradient Boosting sin meteorología (27 entradas) para el viento y
+Gradient Boosting sin historia de la señal (14 entradas, incluido el valor actual) para la demanda.
+El consumo simulado depende sobre todo de calendario y meteorología, por eso los retardos del
+consumo no mejoran la validación; con consumo medido habría que revisarlo.
 
-Ridge imputa, estandariza y codifica `day_of_week` en one-hot dentro de cada
-entrenamiento. Gradient Boosting acepta `NaN`, no requiere escalado y desactiva
-`early_stopping` para no introducir una validación aleatoria interna.
+**Exportación.** El notebook 7 guarda con `joblib` un paquete por problema
+(`models/t15_<problema>.pkl`; el Gradient Boosting completo queda como referencia en
+`models/gb_t15_<problema>.pkl`) y reúne los dos paquetes seleccionados y los umbrales en
+`modelo_aruba_energia.pkl`, en la raíz. Cada paquete incluye modelo, entradas, estaciones,
+periodos, hiperparámetros, métricas y versiones; tras exportar se comprueba que el modelo
+recargado reproduce las predicciones en toda la prueba.
 
-### 5.2 Modelos y decisiones
+**Inferencia.** `python -m energy_dispatch.predict --readings lecturas.csv --problem wind`
+(o `demand`) carga `modelo_aruba_energia.pkl`, exige al menos 24 h de lecturas, reconstruye las
+variables con las mismas funciones del entrenamiento y devuelve en JSON el instante objetivo, la
+predicción en kW, la alerta y, en demanda, el déficit. La última línea es el mensaje de consola
+del apartado 4. La misma lógica está disponible como `predict(readings, problem)`.
 
-Se comparan persistencia, naive estacional, media de entrenamiento, media por hora,
-Ridge y `HistGradientBoostingRegressor`. Ridge y Gradient Boosting aprenden el
-**incremento sobre `now`** mediante `DeltaRegressor`.
+## 7. Limitaciones
 
-Se prueban 72 configuraciones de Gradient Boosting y diez valores de `alpha` de Ridge
-en las mismas cinco particiones. La selección minimiza MAE en kW. La comparación
-CV reutiliza los folds de ajuste: su error puede ser optimista para ambos modelos.
-No se ha hecho validación anidada.
+- Las variables objetivo son estimaciones (viento sin altura de buje, pérdidas constantes) y
+  simulaciones (consumo), no mediciones eléctricas.
+- Las fechas de prueba ya se habían consultado al corregir el protocolo: los resultados son una
+  **reevaluación histórica**, no una prueba independiente. Los paquetes lo registran como
+  `historical_reassessment_not_independent`.
+- La fuente meteorológica contiene una discontinuidad a las **18:00 de Aruba (22:00 UTC)**: los
+  quince primeros minutos de esa hora concentran el 67,75 % del error de la persistencia en ella.
+  El modelo puede aprender ese patrón horario sin que eso indique capacidad meteorológica. El
+  diagnóstico (`evaluation/wind_diagnostics.py`, informes `reports/t15/wind_spike_*`) no elimina
+  episodios ni reajusta modelos.
+- Hay un único ciclo anual y unas diez semanas de prueba, sin predicciones meteorológicas (NWP).
+- Los percentiles se calculan sobre un año de desarrollo; en la prueba (verano) el umbral de pico
+  se activa en el 43,7 % de los instantes, por lo que un uso operativo pediría umbrales mensuales.
 
-Pearson, VIF y ablación usan desarrollo. El catálogo completo tiene 34 entradas en
-viento y 29 en demanda; el modelo seleccionado puede tener menos. Se comparan
-los seis modelos completos y las variantes GB de ablación sin ruido. No se vuelven
-a optimizar los hiperparámetros para cada subconjunto: la elección se limita a ese
-catálogo, no demuestra un óptimo global.
-
-Regla fijada antes de prueba (`models/selection.py`): candidatos a <=1 % del menor
-MAE CV; preferir sencillez de algoritmo (baseline, Ridge, GB), después menos entradas,
-menor MAE y menor dispersión. Se guardan candidatos y decisión en
-`<problema>_seleccion.csv` y `<problema>_resumen.json`. La CV registra también
-tiempos de ajuste/predicción para informar del coste. Incluso `sin_historia_senal`
-necesita `now` como ancla y lo incluye en el esquema exportado. No se selecciona
-con prueba ni se interpreta la tolerancia como significación estadística.
-
-Las desviaciones entre folds son descriptivas; **no son intervalos de confianza**.
-Un delta mayor que una desviación no prueba significación, y una columna de ruido
-que no empeore un ensayo no demuestra inmunidad al sobreajuste.
-
-En la ejecución cerrada se eligió **GB `sin_meteorologia`, 26 entradas**, para
-viento y **GB `sin_historia_senal`, 14 entradas contando el ancla `now`**, para
-demanda. Sus MAE CV fueron 65,38 y 465,67 kW, respectivamente. La regla priorizó
-menos entradas dentro de la tolerancia; no eligió simplemente la menor media ni
-consultó prueba. Sus MAE del tramo histórico posterior fueron 63,78 y 524,07 kW.
-
-### 5.3 Prueba, diagnósticos y exportación
-
-Los modelos se reajustan con todo desarrollo y se comparan en la prueba reservada:
-MAE, RMSE, R², sesgo; además MAE en km/h para viento y MAPE para demanda.
-Los resultados actuales y sus fuentes están en [RESULTADOS_T9_T10.md](RESULTADOS_T9_T10.md).
-
-Los errores horarios, alertas, picos y residuos describen la misma prueba, no una
-evaluación independiente adicional. El diagnóstico a otros horizontes reutiliza
-los hiperparámetros de t+15 y reconstruye ejemplos/cortes: no selecciona un horizonte
-operativo ni acredita su configuración óptima.
-
-Se exporta el modelo/subconjunto elegido con desarrollo en `models/t15_<problema>.pkl`.
-La tabla de prueba incluye `seleccionado` junto a los benchmarks; no se cambia
-la decisión con esa tabla. GB completo se conserva en `gb_t15_<problema>.pkl`
-para comparación y diagnóstico. Cada paquete contiene esquema, estaciones,
-frecuencia, horizonte, periodos, parámetros, versiones y decisión/procedencia
-cuando corresponda; se comprueba la recarga. Inferencia usa el seleccionado por
-defecto y sus estaciones guardadas. Los benchmarks antiguos requieren ruta explícita.
-
-El apartado 1.8 del notebook 7 separa el experimento en diez funciones de etapa
-y una celda de coordinación `run()`. Definirlas no entrena; el apartado 2 lanza
-la ejecución. La sección 4.2.1 es opcional (`RUN_WIND_AUDIT=False`) y reproduce
-un episodio histórico. La auditoría lee la fracción de prueba registrada, con 0,2
-solo como compatibilidad de informes antiguos; no fija ese corte para nuevos ajustes.
-Los segmentos sin soporte devuelven métricas ausentes, no error cero ni excepciones.
-
-## 6. Auditoría posterior y límites de interpretación
-
-La auditoría del 2 de diciembre encontró una discontinuidad a las **18:00 de Aruba
-(22:00 UTC)** ya presente en el JSON original. Los primeros quince minutos concentran
-el **67,75 % del error absoluto de persistencia de esa hora**. El modelo puede
-aprender parte de ese patrón horario; no demuestra la misma capacidad ante
-meteorología real. El origen anterior al pipeline sigue sin determinarse.
-
-Véase el [código de auditoría](../src/energy_dispatch/evaluation/wind_diagnostics.py)
-y los informes históricos `reports/t15/wind_spike_*`: no se eliminaron episodios,
-suavizó la señal ni reajustaron modelos para ese diagnóstico.
-Consultar prueba para investigar no permite después corregir o seleccionar con ella
-y seguir presentándola como un periodo no consultado.
-
-Los artefactos antiguos usaron consumo retrospectivo e interpolación potencial con
-futuro; el protocolo causal ya se ha ejecutado y comprobado, conservando aquellos
-artefactos en una copia separada. No convierte las fechas reutilizadas en una
-evaluación independiente. Persisten representación espacial/altura del viento asumida, un único ciclo anual
-y una prueba de unas diez semanas; ausencia de NWP y mediciones eléctricas reales.
-La validación de índices temporales no elimina esas limitaciones de origen.
-
-La repetición de estas fechas tras las correcciones es una **reevaluación histórica**,
-no una evaluación independiente: los paquetes y resúmenes nuevos lo registran
-como `historical_reassessment_not_independent`. Para evaluar generalización tras
-corregir decisiones usando el diagnóstico se necesita un periodo nuevo no consultado.
-
-## 7. Reproducción y conservación de resultados
-
-Desde la raíz, con el entorno instalado como indica el [README](../README.md):
+## 8. Reproducción
 
 ```bash
-# Todo el flujo: sobrescribe derivados, informes y modelos; puede tardar.
-python scripts/run_data_pipeline.py
-
-# Alternativa: solo regenerar 0–5, sin EDA ni entrenamiento.
-python scripts/run_data_pipeline.py --data-only
-
-# Solo el notebook 7, si ya están sus entradas.
-# Auditoría histórica solo si se activa RUN_WIND_AUDIT.
-jupyter nbconvert --to notebook --execute --inplace notebooks/7_train_t15.ipynb
-
-# Solo la auditoría, sin fit ni reentrenamiento.
-python -m energy_dispatch.evaluation.wind_diagnostics
-
-# Comprobaciones automatizadas, no una nueva validación de campo.
-python -m pytest
+python scripts/run_data_pipeline.py              # pasos 0–5 y notebooks 6–7 (sobrescribe derivados)
+python scripts/run_data_pipeline.py --data-only  # solo los pasos 0–5
+jupyter nbconvert --to notebook --execute --inplace notebooks/7_train_t15.ipynb  # reentrena
+python -m energy_dispatch.evaluation.wind_diagnostics                          # diagnóstico de las 18:00
+python -m pytest                                                               # 78 tests
 ```
 
-El script ejecuta 0–5 como funciones y luego 6–7 en memoria: **no guarda las nuevas
-salidas de las celdas dentro de los `.ipynb`**. `nbconvert --inplace`, en cambio, sí
-reescribe el notebook. Una salida antigua guardada no acredita la ejecución del
-código actual. Los modelos/informes derivados deben conservarse juntos para no
-mezclar experimentos; las fechas y versiones de este documento identifican los
-artefactos revisados, no garantizan la reproducibilidad binaria en otros entornos.
+El script ejecuta los notebooks 6–7 en memoria y no reescribe sus salidas; `nbconvert --inplace`
+sí lo hace. El entrenamiento es determinista: dos ejecuciones consecutivas producen métricas
+idénticas.
 
-La entrega local `models/delivery/causal_v2_20261202T142549Z.tar.gz` incluye los
-paquetes seleccionados y benchmarks de esta ejecución, código de inferencia,
-dependencias fijadas e informes, más un recorte de 48 h. Se prueba la CLI desde
-la carpeta extraída usando su propio código, sin depender de las rutas del
-repositorio original. `delivery_validation.json` registra huellas y resultados.
-Los archivos pesados están ignorados por Git y deben entregarse por separado.
+## 9. Trabajo pendiente
 
-## 8. Trabajo pendiente
-
-1. Aclarar y contrastar la fuente meteorológica, especialmente la transición de las 18:00.
-2. Conseguir mediciones eléctricas y validar el simulador causal y la publicación de sus fuentes.
-3. Si cambian datos/reglas usando el diagnóstico, evaluar en un periodo nuevo no consultado.
-4. Validar inferencia con llegada real de datos, latencia, cobertura y versiones controladas.
-5. Integrar pronóstico, interfaz y despacho con restricciones operativas explícitas.
-6. Evaluar incertidumbre, costes y episodios extremos antes de usar alertas para decisiones.
-
-NWP, pérdidas cuantílicas, otros algoritmos y modelos dedicados por horizonte son
-**propuestas futuras**, no funcionalidades ya validadas.
+- Sprint 3: interfaz Streamlit con carga del modelo y alerta visual, conexión con el despacho y
+  pruebas de extremo a extremo.
+- Investigación: mediciones reales, procedencia de la meteorología, viento a altura de buje,
+  umbrales mensuales, un periodo de prueba nuevo y estudio de incertidumbre y latencias.

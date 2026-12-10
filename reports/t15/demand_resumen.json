@@ -72,17 +72,17 @@
       "mape_pct": 0.4266
     },
     "gradient_boosting": {
-      "mae_kw": 525.7764,
-      "rmse_kw": 663.0292,
+      "mae_kw": 525.745,
+      "rmse_kw": 663.0034,
       "r2": 0.9978,
-      "sesgo_kw": -18.7552,
-      "mape_pct": 0.4282
+      "sesgo_kw": -17.3243,
+      "mape_pct": 0.4281
     },
     "ridge": {
-      "mae_kw": 610.8844,
-      "rmse_kw": 774.6789,
+      "mae_kw": 610.9038,
+      "rmse_kw": 774.6825,
       "r2": 0.997,
-      "sesgo_kw": -13.4255,
+      "sesgo_kw": -13.4314,
       "mape_pct": 0.4958
     },
     "persistencia": {

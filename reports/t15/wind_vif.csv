@@ -1,6 +1,7 @@
 variable,r2_auxiliar,vif,lectura
 now,1.0,inf,dependencia lineal perfecta
 lag_15min,1.0,inf,dependencia lineal perfecta
+wind_kmh_station_1,1.0,inf,dependencia lineal perfecta
 diff_1h,1.0,inf,dependencia lineal perfecta
 diff_15min,1.0,inf,dependencia lineal perfecta
 lag_1h,1.0,inf,dependencia lineal perfecta
@@ -8,27 +9,27 @@ wind_kmh_station_1_diff_15min,1.0,inf,dependencia lineal perfecta
 wind_kmh_station_2_diff_15min,1.0,inf,dependencia lineal perfecta
 wind_kmh_station_0_diff_15min,1.0,inf,dependencia lineal perfecta
 wind_kmh_station_2,1.0,inf,dependencia lineal perfecta
-wind_kmh_station_1,1.0,inf,dependencia lineal perfecta
 wind_kmh_station_0,1.0,inf,dependencia lineal perfecta
-mean_30min,0.9998615329008474,7221.932185481048,potencialmente problemática
-mean_1h,0.9996573099244476,2918.0885918215004,potencialmente problemática
-lag_10min,0.9988576633483912,875.3986826840132,potencialmente problemática
-lag_5min,0.9988543323468406,872.853481760026,potencialmente problemática
-lag_30min,0.9983303535011905,598.9291749559048,potencialmente problemática
-mean_3h,0.9981999252018862,555.5324706772321,potencialmente problemática
-temperature_c,0.9959266024257213,245.49530993842953,potencialmente problemática
-temperature_ewm_2h,0.9945106414770437,182.17064814004004,potencialmente problemática
-lag_2h,0.9942860139224332,175.00917685571855,potencialmente problemática
-hour_sin,0.977337455604257,44.12567196946531,potencialmente problemática
-wind_dir_sin,0.9657480793958093,29.195443127287028,potencialmente problemática
-wind_dir_cos,0.9656874708813272,29.143873263944364,potencialmente problemática
-hour_cos,0.949356383558156,19.7458252442998,potencialmente problemática
-temperature_diff_1h,0.9467676560571834,18.785571438939876,potencialmente problemática
-humidity_pct,0.8430054103209563,6.369646253698158,conviene investigar
-same_time_yesterday,0.7991083241333374,4.97780704793228,aceptable
-std_1h,0.6660341525622561,2.994318154602364,aceptable
-std_30min,0.57661021782208,2.3618897812223834,aceptable
-pressure_hpa,0.46604539947693935,1.8728183988309164,aceptable
-std_3h,0.39462202739161334,1.6518605652123564,aceptable
-day_off,0.010450559986383556,1.0105609275937135,aceptable
-precipitation_mm,0.008674725756597113,1.0087506351164282,aceptable
+mean_30min,0.9999614136980995,25915.93261722179,potencialmente problemática
+mean_1h,0.9996573352538869,2918.3042940458067,potencialmente problemática
+lag_20min,0.9995148425949498,2061.1867191774227,potencialmente problemática
+lag_5min,0.9992820429533249,1392.8409848904716,potencialmente problemática
+lag_10min,0.9992811003092762,1391.0146476668733,potencialmente problemática
+lag_30min,0.9984684873702544,652.9492350096448,potencialmente problemática
+mean_3h,0.9981999355010232,555.5356491772358,potencialmente problemática
+temperature_c,0.9959266025545724,245.4953177040242,potencialmente problemática
+temperature_ewm_2h,0.9945106415161815,182.17064943887289,potencialmente problemática
+lag_2h,0.9942860341967938,175.00979782533724,potencialmente problemática
+hour_sin,0.9773374864793059,44.12573208558069,potencialmente problemática
+wind_dir_sin,0.9657481196552951,29.195477443462217,potencialmente problemática
+wind_dir_cos,0.965687506947969,29.143903897732347,potencialmente problemática
+hour_cos,0.9493564227608579,19.745840529351575,potencialmente problemática
+temperature_diff_1h,0.9467676728772692,18.785577374711238,potencialmente problemática
+humidity_pct,0.843005437454496,6.369647354570993,conviene investigar
+same_time_yesterday,0.7991083300568504,4.977807194708425,aceptable
+std_1h,0.6664153337866794,2.997739708336954,aceptable
+std_30min,0.5776476845673133,2.3676915301755392,aceptable
+pressure_hpa,0.46604551786684256,1.872818814077527,aceptable
+std_3h,0.394648232428255,1.651932072506061,aceptable
+day_off,0.010450577677310835,1.0105609456602795,aceptable
+precipitation_mm,0.008677268728989662,1.0087532227954303,aceptable

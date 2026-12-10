@@ -11,7 +11,7 @@ separadas por horas (EntrenamientoML.pdf, §9.6 y §10.9).
 Dos problemas, ambos a t+15 (notebooks/6_eda_notebook.ipynb):
 - "wind": viento en el parque Vader Piet (km/h). La generación se obtiene después con la
   curva de potencia (`wind_kmh_to_power_kw`): se predice lo incierto (el viento) y no se
-  obliga al modelo a reaprender una curva conocida (docs/MODELO_GRADIENT_BOOSTING.md).
+  obliga al modelo a reaprender una curva conocida (docs/METODOLOGIA.md §6).
 - "demand": consumo estimado de la isla (kW). Es una serie MODELADA en el paso 5, no medida.
 """
 import holidays
@@ -31,7 +31,11 @@ TARGET_TIME = "target_time"
 TARGET_HOUR = "target_hour_local"  # para el baseline por hora y el error por franja
 ANCHOR = "now"  # valor de la señal en t: persistencia y ancla del modelo de incrementos
 
-LAGS = {"5min": 1, "10min": 2, "15min": 3, "30min": 6, "1h": 12, "2h": 24}
+# Proyecto_Aruba.pdf, 4.1a y RF-02: ventanas de 5, 10, 15 y 20 min como mínimo; se añaden
+# 30 min, 1 h y 2 h para capturar la tendencia a más largo plazo.
+LAGS = {"5min": 1, "10min": 2, "15min": 3, "20min": 4, "30min": 6, "1h": 12, "2h": 24}
+# RF-02: objetivos con desplazamiento de 5, 10, 15 y 20 min; t+15 es el horizonte principal.
+RF02_HORIZONS = ["5min", "10min", "15min", "20min"]
 ROLLING = {"30min": 6, "1h": 12, "3h": 36}
 METEO = ["temperature_c", "humidity_pct", "pressure_hpa", "precipitation_mm"]
 N_STATIONS = 3

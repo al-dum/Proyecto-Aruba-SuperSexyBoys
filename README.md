@@ -1,63 +1,64 @@
 # Sistema de Predicción y Despacho Energético mediante Machine Learning
 
-Prototipo de pronóstico a **t+15 minutos** de generación eólica estimada y consumo
-modelado de Aruba, con lecturas cada cinco minutos.
+Prototipo para el Gemelo Digital de Aruba que pronostica a **t+15 minutos** la generación
+eólica estimada del parque Vader Piet y el consumo eléctrico de la isla, a partir de lecturas
+meteorológicas cada cinco minutos, y emite alertas de seguridad.
 
-**Estado a 2 de diciembre de 2026:** preparación de datos, EDA, entrenamiento,
-evaluación e inferencia Python/CLI implementados. La integración con el despacho
-y la interfaz sigue pendiente: `main.py` solo carga configuración, Streamlit
-contiene una pantalla inicial y páginas con TODO, y el despachador es una función básica por orden
-de mérito. No es un sistema operativo de control de red.
+**Estado (10 de diciembre de 2026, fin del Sprint 2):** preparación de datos, análisis
+exploratorio, entrenamiento, evaluación, umbrales de seguridad e inferencia por consola
+implementados. La interfaz web en Streamlit y su conexión con el despacho se desarrollan en el
+Sprint 3.
 
-La generación no es producción medida y el consumo no es demanda medida.
-Además, se ha identificado una discontinuidad horaria en la fuente meteorológica.
-Las métricas disponibles deben leerse con estas limitaciones.
+| Problema | Modelo seleccionado | MAE en prueba | Mejora frente a persistencia |
+|---|---|---:|---:|
+| Generación eólica | Gradient Boosting sin meteorología (27 entradas) | 63,8 kW | 40,1 % |
+| Consumo de la isla | Gradient Boosting sin historia de la señal (14 entradas) | 524,1 kW | 51,6 % |
 
-**Cierre experimental (2-dic-2026):** datos `causal_v2` regenerados, ocho notebooks
-ejecutados, selección cerrada en desarrollo, modelos recargados e inferencia
-API/CLI comprobada. **73 tests pasan.** Los pasos 0–5 exportan los mismos CSV que
-el pipeline; el EDA conserva 12 figuras. La demanda exige manifiesto y SHA-256.
+La generación se estima con la curva de potencia del aerogenerador y el consumo se simula a partir
+de estadísticas del CBS: no son mediciones eléctricas, y la prueba reutiliza fechas ya consultadas.
 
-| Seleccionado en desarrollo | Entradas | MAE del tramo histórico de prueba |
-|---|---:|---:|
-| Viento: GB sin el grupo meteorología | 26 | 63,78 kW de generación |
-| Demanda: GB sin historia del estimador, conservando `now` como ancla | 14 | 524,07 kW de consumo simulado |
+## Documentación
 
-Es una **reevaluación histórica**, no una prueba independiente ni validación con
-mediciones eléctricas. El benchmark del 30-nov se conservó antes de sobrescribir
-derivados. Evidencias y límites: [resultados del cierre](docs/RESULTADOS_T9_T10.md).
+- Memoria del proyecto: `.project_documentation/Aruba Memoria - Sprint 2.docx`.
+- [Metodología](docs/METODOLOGIA.md): datos, preparación, umbrales, modelos, inferencia y límites.
+- [Resultados](docs/RESULTADOS_T9_T10.md): métricas, selección, alertas y horizontes.
+- Fuentes: enunciado (`docs/Proyecto_Aruba.pdf`), guía de la asignatura (`docs/EntrenamientoML.pdf`)
+  y folleto del aerogenerador V90 (`docs/ProductbrochureV90_3_0_UK.pdf`).
+- Planificación: Gantt editable en `.project_documentation/planificacion_gantt.xlsx`.
 
 ## Estructura
 
 ```
+app/                     Interfaz Streamlit (esqueleto; Sprint 3)
 configs/                 Parámetros (YAML)
-data/{raw,interim,processed,external}
-notebooks/               Pasos 0–5, EDA (6) y entrenamiento/evaluación (7)
-models/                  t15_*.pkl seleccionados; gb_t15_*.pkl benchmarks (joblib)
-reports/t15/             Métricas, selección y diagnósticos
-reports/figures/         Gráficas
-docs/                    Metodología, resultados, límites y auditoría
-scripts/                 Utilidades de línea de comandos
+data/{raw,interim,processed,external}   Datos (no versionados)
+docs/                    Metodología, resultados y fuentes
+notebooks/               Pasos 0–5 de preparación, EDA (6) y entrenamiento (7)
+models/                  Paquetes por problema: t15_*.pkl (seleccionados) y gb_t15_*.pkl (referencia)
+modelo_aruba_energia.pkl Modelo exportado: ambos problemas y umbrales de seguridad
+reports/t15/             Métricas, selección, umbrales y diagnósticos
+scripts/                 Pipeline de datos y generación del Gantt
 src/energy_dispatch/
-  data/                  Carga y limpieza
-  features/              Ingeniería de variables
-  models/                Entrenamiento y predicción
-  dispatch/              Despacho básico por orden de mérito (placeholder)
-  evaluation/            Métricas (MAE, RMSE, MAPE, coste)
-  utils/                 Config, logging
+  data/                  Carga, limpieza y simulación del consumo
+  features/              Curva eólica y variables temporales
+  models/                Referencias, Gradient Boosting, selección y umbrales
+  evaluation/            Métricas, gráficas y diagnósticos
+  dispatch/              Despacho básico por orden de mérito
+  predict.py             Inferencia por consola y API
 tests/
-main.py                  Carga de configuración; integración pendiente
-app/                     Streamlit inicial y páginas con integración pendiente
 ```
 
-## Uso (*LINUX*/*MAC*)
+## Instalación
+
+Linux / Mac:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt && pip install -e .
 python -m pytest
 ```
-## Uso (*WINDOWS*)
+
+Windows:
 
 ```bash
 python -m venv .venv
@@ -67,131 +68,37 @@ pip install -e .
 python -m pytest
 ```
 
-## Predicción a t+15 min
+## Uso
 
-Requiere el modelo local/de confianza seleccionado por `notebooks/7_train_t15.ipynb`, que crea
-`models/t15_wind.pkl` y `models/t15_demand.pkl` (desde la terminal:
-`jupyter nbconvert --to notebook --execute --inplace notebooks/7_train_t15.ipynb`). La entrada son lecturas en formato largo: una fila por estación e
-instante de 5 min, con `station_id, timestamp, wind_speed_kmh, wind_direction_deg,
-temperature_c, humidity_pct, pressure_hpa, precipitation_mm`. Hacen falta al menos 24 h de
-historia hasta el último instante. Las estaciones deben corresponder al JSON
-seleccionado en el paso 1. La comprobación de 24 h es de extensión temporal:
-no certifica por sí sola que todas las lecturas intermedias estén disponibles.
+Preparación de datos y entrenamiento. Requiere `data/raw/aruba_stations.json`,
+`data/raw/readings/aruba_readings_20260924.json` y el Excel del CBS en
+`data/external/aruba_energy_consumption_2015_2024.xlsx`:
 
-Desde la terminal:
+```bash
+python scripts/run_data_pipeline.py              # pasos 0–5, EDA y entrenamiento
+python scripts/run_data_pipeline.py --data-only  # solo los pasos 0–5
+jupyter nbconvert --to notebook --execute --inplace notebooks/7_train_t15.ipynb  # solo entrenamiento
+```
+
+Predicción a t+15 desde un CSV o JSON con al menos 24 h de lecturas (una fila por estación e
+instante, con `station_id, timestamp, wind_speed_kmh, wind_direction_deg, temperature_c,
+humidity_pct, pressure_hpa, precipitation_mm` y, para la demanda, `consumo_estimado_isla_kw`):
 
 ```bash
 python -m energy_dispatch.predict --readings lecturas.csv --problem wind
+python -m energy_dispatch.predict --readings lecturas.csv --problem demand
 ```
 
-Desde Python (por ejemplo, desde el frontend):
+La salida JSON incluye el instante objetivo, la predicción en kW y la alerta (`NORMAL`,
+`MODERATE`, `CRITICAL` en viento; `NORMAL`, `ALTA_DEMANDA`, `BAJA_DEMANDA` y el déficit en
+demanda). La última línea es el mensaje de consola: `[ALERTA] Despacho Térmico/Solar requerido en
+15m` u `[OK] Operación Estable`. Opciones: `--model` (otro `.pkl`), `--stations` y
+`--min-power-kw` (umbral de potencia del mensaje, 500 kW por defecto). Desde Python:
 
 ```python
-import pandas as pd
-from energy_dispatch.predict import PredictionInputError, predict
-
-readings = pd.read_csv("lecturas.csv")
-try:
-    result = predict(readings, problem="wind")
-    print(result)  # dict con timestamp, target_time, prediction_kw, wind_kmh y alert
-except PredictionInputError as error:
-    print(f"Entrada no válida: {error}")
+from energy_dispatch.predict import predict
+resultado = predict(lecturas_df, problem="wind")
 ```
 
-La salida incluye `timestamp`, `target_time` (t + 15 min) y `prediction_kw`. Para el viento
-añade `wind_kmh` y `alert` (NORMAL / MODERATE / CRITICAL, umbrales de T2). La demanda
-(`--problem demand`) exige además `consumo_estimado_isla_kw`.
-Los CSV antiguos contienen una entrada retrospectiva. El método nuevo es causal,
-pero sigue siendo simulado: requiere conservar el estado/historia del generador,
-no reiniciarlo en cada ventana. `predict()` no valida disponibilidad ni latencia.
-Los benchmarks antiguos solo se cargan si se pasa su ruta explícita con `--model`.
-
-## Pipeline de datos
-
-`scripts/run_data_pipeline.py` ejecuta en orden los pasos 0 a 5, que también se pueden
-ejecutar uno a uno con los notebooks `0` a `5` (aplican las mismas reglas), y
-después ejecuta los notebooks de EDA (`6`) y de entrenamiento (`7`):
-
-| Paso | Notebook | Salida en `data/processed/` |
-|---|---|---|
-| 0. Limpieza y auditoría de lecturas | `0_data_cleaning.ipynb` | `0_cleaning/` |
-| 1. Selección de las 3 estaciones más cercanas | `1_filter_stations.ipynb` | `1_station_filtering/` |
-| 2. Filtrado de lecturas por estación | `2_data_validation.ipynb` | `2_data_validation/` |
-| 3. Umbrales de seguridad eólica (`wind_alert`) | `3_calculate_security_umbrals.ipynb` | `3_security_thresholds/` |
-| 4. Generación eólica y variables lag | `4_eolic_generation_lag_features.ipynb` | `4_eolic_lag_features/` |
-| 5. Consumo eléctrico estimado de la isla (`consumo_estimado_isla_kw`) | `5_island_consumption.ipynb` | `5_island_consumption/` |
-| EDA de las dos señales a t+15 | `6_eda_notebook.ipynb` | — |
-| Entrenamiento, evaluación y exportación (T9/T10) | `7_train_t15.ipynb` | `reports/t15/`, `reports/figures/`, `models/` (fuera de `data/processed/`) |
-
-Requiere `data/raw/aruba_stations.json`,
-`data/raw/readings/aruba_readings_20260924.json` y, para el paso 5, el Excel del
-CBS `data/external/aruba_energy_consumption_2015_2024.xlsx` (tabla original del CBS:
-`Table-3.8-Energy-consumption-per-month-in-KwH-by-tariff-group-2015-2024rev.xlsx`). Con el entorno activado, se
-lanza desde la raíz del proyecto:
-
-```bash
-python scripts/run_data_pipeline.py
-```
-
-Para regenerar únicamente los datos con el protocolo corregido, **sin entrenar**:
-
-```bash
-python scripts/run_data_pipeline.py --data-only
-```
-
-Esto sí sobrescribe los derivados de datos; conserva una copia si necesitas comparar
-experimentos. Entrena después el notebook 7 por separado cuando decidas reevaluar.
-
-Las carpetas de salida se crean si no existen y los ficheros previos se
-sobrescriben. La tabla final para el modelo queda en
-`data/processed/5_island_consumption/aruba_readings_with_consumption.csv`.
-El script no reescribe los notebooks con sus nuevas salidas; ejecuta 6 y 7 en
-memoria. La auditoría histórica de las 18:00 del notebook 7 es opcional:
-`RUN_WIND_AUDIT=False` por defecto.
-
-Para recorrer manualmente 0–5, utiliza `notebooks/` como directorio de ejecución
-y crea previamente las carpetas de salida indicadas en sus rutas. El script
-completo sí las crea. EDA y entrenamiento también funcionan desde la raíz.
-No hace falta volver a ejecutar el pipeline para leer documentación o informes.
-
-`consumo_estimado_isla_kw` es el consumo total de Aruba **modelado, no medido**: un valor
-por timestamp (igual en las filas de las tres estaciones). Parte de los totales
-mensuales del CBS proyectados al año de la lectura, y les aplica un perfil diario
-en hora local (laborables y festivos), el clima medio de las 12 estaciones y
-ruido AR(1). Perfil y coeficientes son fijos; no se fuerza la media mensual realizada
-ni el cociente pico/media con observaciones posteriores.
-El lector actual usa los bloques **2021–2024** del Excel, aunque su nombre abarque
-2015–2024 y cada proyección excluye años iguales/posteriores al simulado.
-CBS fija un nivel de referencia, no garantiza la integral de la simulación.
-El manifiesto `aruba_readings_with_consumption.metadata.json` identifica método y CSV.
-Las métricas de demanda no demuestran precisión frente a demanda real.
-
-## Documentación del estado actual
-
-- [Metodología y recorrido de notebooks](docs/METODOLOGIA.md): entradas, salidas,
-  unidades, cortes, recuentos, estado implementado y trabajo pendiente.
-- [Resultados T9/T10](docs/RESULTADOS_T9_T10.md): cifras de los informes disponibles.
-- [Modelo Gradient Boosting](docs/MODELO_GRADIENT_BOOSTING.md): decisiones del modelo,
-  alternativas realmente comparadas y límites.
-- [Código del diagnóstico del pico eólico de las 18:00](src/energy_dispatch/evaluation/wind_diagnostics.py):
-  evidencia histórica en la fuente y reproducción sin `fit`, con artefactos compatibles.
-- [Umbrales](docs/umbrales-seguridad-aruba.md): convención implementada y contexto
-  técnico; las referencias heredadas sin bibliografía no se consideran verificadas.
-
-Los paquetes seleccionados se crearon el **2 de diciembre de 2026**. Los notebooks
-0–7 conservan las salidas de esta ejecución; el EDA se repitió con captura inline
-para incrustar las figuras. Registro:
-`reports/closure/causal_v2_20261202T142549Z/manifest.json`.
-
-La copia anterior está en
-`data/interim/experiment_closure/causal_v2_20261202T142549Z/baseline/`.
-La entrega local es `models/delivery/causal_v2_20261202T142549Z.tar.gz`, con
-modelos, inferencia, dependencias fijadas, informes y un ejemplo. Se verifica tras
-extraerla; su SHA-256 y prueba CLI quedan en `delivery_validation.json` del registro.
-Datos, binarios y entrega no se versionan: hay que conservarlos o entregarlos aparte.
-
-El notebook 7 registra candidatos y tiempos CV en `<problema>_seleccion.csv`.
-Entre candidatos a un 1 % del mejor MAE de desarrollo prefiere sencillez
-(baseline, Ridge, GB), después menos entradas, menor MAE y menor dispersión.
-El modelo final se decide antes de prueba. Repetir el periodo histórico ya
-consultado es una reevaluación; se necesitan datos nuevos para una prueba independiente.
+Planificación: tras editar el Excel del Gantt, `python scripts/plot_gantt_plantilla.py C` regenera
+la figura de la memoria (`python scripts/build_gantt_xlsx.py` recrea el Excel desde el CSV).

@@ -33,7 +33,8 @@ def plot_cv_comparison(summary: pd.DataFrame, title: str, path: str,
     return path
 
 
-def plot_real_vs_predicted(y_true, y_pred, title: str, path: str, unit: str = "kW") -> str:
+def plot_real_vs_predicted(y_true, y_pred, title: str, path: str, unit: str = "kW",
+                           reference_label: str = "real") -> str:
     """Gráfico 1 del PDF: valores reales frente a predichos, con la diagonal y = ŷ.
 
     Con decenas de miles de puntos un scatter normal se satura, así que se usa `hexbin`
@@ -45,7 +46,7 @@ def plot_real_vs_predicted(y_true, y_pred, title: str, path: str, unit: str = "k
     hb = ax.hexbin(y_true, y_pred, gridsize=60, bins="log", mincnt=1, cmap="viridis")
     ax.plot([lo, hi], [lo, hi], color="black", lw=1, ls="--", label="y = ŷ")
     fig.colorbar(hb, ax=ax, label="observaciones (log)")
-    ax.set(title=title, xlabel=f"real ({unit})", ylabel=f"predicho ({unit})",
+    ax.set(title=title, xlabel=f"{reference_label} ({unit})", ylabel=f"predicho ({unit})",
            xlim=(lo, hi), ylim=(lo, hi))
     ax.set_aspect("equal")
     ax.legend(loc="upper left")

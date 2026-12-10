@@ -1,8 +1,0 @@
-{
-  "timestamp": "2026-09-17T21:55:00+00:00",
-  "target_time": "2026-09-17T22:10:00+00:00",
-  "problem": "wind",
-  "prediction_kw": 4074.5642847801637,
-  "wind_kmh": 22.28345938192189,
-  "alert": "MODERATE"
-}

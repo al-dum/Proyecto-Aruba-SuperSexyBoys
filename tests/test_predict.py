@@ -40,7 +40,8 @@ def bundle():
 def test_predict_returns_expected_keys_and_valid_alert(bundle):
     result = predict(_readings(), "wind", STATIONS, bundle)
 
-    assert set(result) >= {"timestamp", "target_time", "prediction_kw", "wind_kmh", "alert"}
+    assert set(result) >= {"timestamp", "target_time", "prediction_kw", "wind_kmh", "alert",
+                           "console_message"}
     assert result["alert"] in {"NORMAL", "MODERATE", "CRITICAL"}
     assert result["prediction_kw"] >= 0
     assert pd.Timestamp(result["target_time"]) - pd.Timestamp(result["timestamp"]) == pd.Timedelta("15min")
@@ -89,10 +90,14 @@ def test_selected_model_roundtrip_from_readings(tmp_path, monkeypatch, problem, 
                            {"max_iter": 2}, 1.).fit(data, data[TARGET])
     inputs = list(dict.fromkeys([*features, "now"]))
     bundle = {"model": model, "features": inputs, "problem": problem,
-              "stations": STATIONS.to_dict(orient="records")}
+              "stations": STATIONS.to_dict(orient="records"),
+              "thresholds": {"wind_p15_kw": 1_000.0, "demand_p15_kw": 97_000.0,
+                             "demand_p85_kw": 103_000.0}}
     model_path = tmp_path / f"t15_{problem}.pkl"
     joblib.dump(bundle, model_path)
     monkeypatch.setattr("energy_dispatch.predict.MODELS_DIR", tmp_path)
+    # Sin binario de la raíz, se usa models/t15_<problema>.pkl.
+    monkeypatch.setattr("energy_dispatch.predict.ROOT_MODEL_PATH", tmp_path / "absent.pkl")
     # El catálogo externo no debe ser necesario al cargar un paquete nuevo.
     monkeypatch.setattr("energy_dispatch.predict.STATIONS_PATH", tmp_path / "absent.json")
     reloaded = load_model(problem)
