@@ -1,7 +1,7 @@
 """Baselines a t+15 min: no entrenan un modelo, solo miran el pasado o una media.
 
 Son candidatos válidos: no se impone ML si su complejidad no mejora la referencia
-(docs/METODOLOGIA.md §5).
+(docs/METODOLOGIA.md §6).
 """
 import numpy as np
 import pandas as pd

@@ -20,6 +20,8 @@ data/processed/*
 data/processed/*/*
 !data/processed/*/.gitkeep
 data/external/*
-models/*
+# Los modelos se versionan (Proyecto_Aruba.pdf, apartado 5: código, modelos y memoria en GitHub);
+# solo se excluye el paquete local de entrega.
+models/delivery/
 reports/figures/*
 !**/.gitkeep

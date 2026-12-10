@@ -1,0 +1,8 @@
+criterio,origen,umbral_kw,condicion,pct_activo_desarrollo,pct_activo_prueba
+eolico_critico_nominal,RF-03: 15 % de 30 MW,4500.0,<,40.16492357200322,41.87014953624834
+eolico_moderado_nominal,RF-03: 40 % de 30 MW,12000.0,<,99.85329610524822,99.5409805035018
+eolico_p15,RF-03: percentil 15 (desarrollo),3548.8029746219268,<,15.000473238370168,17.632027257240203
+rf06_potencia_minima,RF-06: 500 kW,500.0,<,0.0,0.0
+demanda_ejemplo_enunciado,RF-03: ejemplo 35 000 kW,35000.0,>,100.0,100.0
+demanda_p85,Pico: percentil 85 (desarrollo),126749.68950000001,>,15.000473238370168,43.74408480030286
+demanda_p15,RF-03: percentil 15 (desarrollo),92736.298,<,15.000473238370168,0.04258943781942078

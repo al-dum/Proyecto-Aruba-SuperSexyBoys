@@ -10,7 +10,7 @@ Todos siguen la interfaz de scikit-learn y reciben la tabla completa de
 `energy_dispatch.features.t15.build_dataset`; cada modelo elige sus columnas. Así se
 comparan con las mismas particiones y las mismas métricas (EntrenamientoML.pdf, §12.5).
 
-Orden (docs/METODOLOGIA.md §5): baselines -> Ridge -> Gradient Boosting. Si un modelo
+Orden (docs/METODOLOGIA.md §6): baselines -> Ridge -> Gradient Boosting. Si un modelo
 complejo no mejora la referencia, no se presupone que deba ser el elegido.
 """
 from time import perf_counter
@@ -37,7 +37,8 @@ from energy_dispatch.features.wind import (
 from energy_dispatch.models.baselines import HourlyMeanBaseline, SignalBaseline, TrainMeanBaseline
 from energy_dispatch.models.gradient_boosting import DeltaRegressor, make_gradient_boosting
 
-# docs/umbrales-seguridad-aruba.md: > 30.3 °C dispara el aire acondicionado (alerta moderada).
+# Segmento descriptivo de calor para evaluar la demanda (docs/METODOLOGIA.md §4); no es un
+# umbral de control.
 HOT_TEMPERATURE_C = 30.3
 
 

@@ -251,7 +251,7 @@ def step_4_eolic_lag_features() -> pd.DataFrame:
 
     # Viento en el parque (media ponderada por inverso de la distancia) y curva V90-3.0 MW
     # (features/wind.py): 10 turbinas y 10 % de pérdidas. Sin corrección de altura: el viento de las
-    # estaciones se usa directamente (docs/umbrales-seguridad-aruba.md). La lógica vive en
+    # estaciones se usa directamente (docs/METODOLOGIA.md §3.3). La lógica vive en
     # energy_dispatch.features.wind para que el modelo use exactamente la misma conversión.
     wind_at_park = park_wind_kmh(df, nearby_stations)
     generation = pd.Series(wind_kmh_to_power_kw(wind_at_park),

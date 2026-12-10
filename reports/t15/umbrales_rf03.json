@@ -1,0 +1,19 @@
+{
+  "computed_on": "development_only",
+  "period": [
+    "2025-09-01 00:20:00+00:00",
+    "2026-07-06 12:55:00+00:00"
+  ],
+  "nominal_capacity_kw": 30000.0,
+  "wind_critical_kw": 4500.0,
+  "wind_moderate_kw": 12000.0,
+  "wind_critical_kmh": 22.23529411764706,
+  "wind_moderate_kmh": 31.445303867403318,
+  "wind_p15_kw": 3548.8029746219268,
+  "n_wind": 84524,
+  "rf06_min_power_kw": 500.0,
+  "demand_p15_kw": 92736.298,
+  "demand_p85_kw": 126749.68950000001,
+  "deficit_p85_kw": 123200.88652537808,
+  "n_demand": 84524
+}

@@ -4,7 +4,7 @@ Todos siguen la interfaz de scikit-learn (`fit(X, y)` / `predict(X)`) y reciben 
 completa de `energy_dispatch.features.forecast`; cada modelo elige sus columnas. Así se
 comparan en igualdad de condiciones con el mismo split y las mismas métricas.
 
-Orden recomendado (docs/METODOLOGIA.md §8): si el modelo de ML no gana a los baselines,
+Orden recomendado (docs/METODOLOGIA.md §6): si el modelo de ML no gana a los baselines,
 algo va mal.
 """
 import joblib

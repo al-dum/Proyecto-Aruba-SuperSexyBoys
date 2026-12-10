@@ -20,7 +20,7 @@ forecast:
   # permite evaluar varios (p. ej. 1 12 72 288 = 5 min, 1 h, 6 h, 24 h).
   horizon_steps: 12
 
-# Modelos de referencia que el modelo principal debe batir (docs/METODOLOGIA.md §8).
+# Modelos de referencia que el modelo principal debe batir (docs/METODOLOGIA.md §6).
 baselines:
   - persistence      # viento futuro = viento actual
   - seasonal_naive   # viento futuro = mismo instante del día anterior
@@ -32,7 +32,8 @@ model:
   params:
     # absolute_error (mediana) y árboles poco profundos: la serie tiene ráfagas aisladas
     # (>35 km/h) y con squared_error + max_depth 6 el modelo las perseguía, sobreajustaba
-    # y sesgaba el pronóstico al alza a 6 h y 24 h (ver docs/MODELO_GRADIENT_BOOSTING.md).
+    # y sesgaba el pronóstico al alza a 6 h y 24 h. El modelo t+15 no usa esta sección:
+    # sus hiperparámetros se eligen en notebooks/7_train_t15.ipynb.
     loss: absolute_error
     max_iter: 200
     learning_rate: 0.05

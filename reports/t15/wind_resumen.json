@@ -7,7 +7,7 @@
     "min_samples_leaf": 50,
     "loss": "squared_error"
   },
-  "ridge_alpha": 10000.0,
+  "ridge_alpha": 1000.0,
   "n_dev": 84512,
   "n_test": 21129,
   "model_path": "models/t15_wind.pkl",
@@ -21,6 +21,7 @@
       "lag_5min",
       "lag_10min",
       "lag_15min",
+      "lag_20min",
       "lag_30min",
       "lag_1h",
       "lag_2h",
@@ -49,6 +50,7 @@
       "lag_5min",
       "lag_10min",
       "lag_15min",
+      "lag_20min",
       "lag_30min",
       "lag_1h",
       "lag_2h",
@@ -72,7 +74,7 @@
       "wind_kmh_station_1_diff_15min",
       "wind_kmh_station_2_diff_15min"
     ],
-    "mae_kw_mean": 65.3845944297098,
+    "mae_kw_mean": 65.37429929230203,
     "tolerance": 0.01,
     "rule": "MAE <= mejor*(1+tolerancia); complejidad, entradas, MAE, dispersión",
     "selection_data": "development_only"
@@ -90,25 +92,25 @@
   ],
   "test": {
     "seleccionado": {
-      "mae_kw": 63.7832,
-      "rmse_kw": 97.8759,
-      "r2": 0.996,
-      "sesgo_kw": -0.4937,
+      "mae_kw": 63.7769,
+      "rmse_kw": 98.0843,
+      "r2": 0.9959,
+      "sesgo_kw": 0.2557,
       "mae_kmh": 0.1052
     },
     "gradient_boosting": {
-      "mae_kw": 64.8222,
-      "rmse_kw": 101.6657,
-      "r2": 0.9956,
-      "sesgo_kw": 0.3112,
+      "mae_kw": 64.8108,
+      "rmse_kw": 101.5542,
+      "r2": 0.9957,
+      "sesgo_kw": 0.7398,
       "mae_kmh": 0.1064
     },
     "ridge": {
-      "mae_kw": 75.2101,
-      "rmse_kw": 146.0562,
-      "r2": 0.991,
-      "sesgo_kw": 7.8074,
-      "mae_kmh": 0.1243
+      "mae_kw": 74.9945,
+      "rmse_kw": 144.9325,
+      "r2": 0.9911,
+      "sesgo_kw": 1.6761,
+      "mae_kmh": 0.1239
     },
     "persistencia": {
       "mae_kw": 106.4036,
