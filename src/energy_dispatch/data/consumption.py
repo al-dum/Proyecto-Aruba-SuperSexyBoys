@@ -130,7 +130,8 @@ def estimate_island_consumption(weather: pd.DataFrame, monthly_mwh: dict,
         0.75, 1.35,
     )
 
-    # 4. Ruido AR(1) multiplicativo (phi=0.995 a 5 min, vida media ~2.3 h).
+    # 4. Ruido AR(1) multiplicativo (phi=0.995 a 5 min: la correlación cae a la mitad en
+    #    ~11.5 h) con desviación típica marginal del 3 %.
     noise = 1.0 + _ar1_noise(len(weather), 0.995, 0.03, np.random.default_rng(seed))
     consumption = pd.Series(base_kw * curve * climate * noise, index=weather["timestamp"])
 
