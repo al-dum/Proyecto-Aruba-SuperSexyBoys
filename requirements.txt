@@ -7,7 +7,6 @@ pyyaml
 streamlit
 joblib
 pytest
-ruff
 jupyter
 holidays
 openpyxl
